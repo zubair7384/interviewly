@@ -1,0 +1,199 @@
+// Interviewly desktop: app lifecycle, windows, deep-link sign-in, IPC, shortcuts, privacy, updates.
+// Security baseline: context isolation, sandboxed renderers, no Node in renderers, navigation and new
+// windows blocked, strict CSP in the HTML, IPC sender checked against our own files.
+import { app, BrowserWindow, desktopCapturer, ipcMain, session, shell, type IpcMainInvokeEvent } from 'electron';
+import { createHash } from 'node:crypto';
+import os from 'node:os';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { AuthClient, AuthError } from './auth-client';
+import { JsonStore, KeychainStore } from './secure-store';
+import { privacyStatus, selfTest } from './privacy';
+import { applyHotkeys, DEFAULT_HOTKEYS } from './hotkeys';
+import { startUpdater, type UpdateState } from './updater';
+import { IPC, type AuthState, type Hotkeys, type LocalSettings } from '../shared/ipc';
+
+const SMOKE = process.argv.includes('--smoke');
+const API_URL = process.env.INTERVIEWLY_API_URL ?? 'http://127.0.0.1:3000';
+const WEB_URL = process.env.INTERVIEWLY_WEB_URL ?? 'http://localhost:3001';
+const rendererDir = path.join(__dirname, '..', 'renderer');
+const rendererPrefix = pathToFileURL(rendererDir).href;
+
+let mainWin: BrowserWindow | null = null;
+let overlayWin: BrowserWindow | null = null;
+let auth: AuthClient;
+let settingsStore: JsonStore<LocalSettings>;
+let hotkeyStore: JsonStore<Hotkeys>;
+let authState: AuthState = { signedIn: false };
+let updateState: UpdateState = { status: 'idle' };
+
+// ---------------------------------------------------------------- single instance and deep links
+if (!SMOKE && !app.requestSingleInstanceLock()) app.quit();
+if (process.defaultApp && process.argv.length >= 2) app.setAsDefaultProtocolClient('interviewly', process.execPath, [path.resolve(process.argv[1])]);
+else app.setAsDefaultProtocolClient('interviewly');
+
+function handleDeepLink(url: string | undefined) {
+  if (!url?.startsWith('interviewly://')) return;
+  setAuth({ ...authState, pending: true, error: undefined });
+  auth.handleRedirect(url)
+    .then((me) => setAuth({ signedIn: true, email: me.email, name: me.name }))
+    .catch((e: unknown) => setAuth({ signedIn: false, error: e instanceof AuthError ? e.message : 'Sign-in failed. Try again.' }));
+  mainWin?.show();
+  mainWin?.focus();
+}
+app.on('open-url', (e, url) => { e.preventDefault(); handleDeepLink(url); });           // macOS
+app.on('second-instance', (_e, argv) => handleDeepLink(argv.find((a) => a.startsWith('interviewly://')))); // Windows, Linux
+
+function setAuth(s: AuthState) {
+  authState = s;
+  for (const w of [mainWin, overlayWin]) w?.webContents.send(IPC.authChanged, s);
+}
+
+// ---------------------------------------------------------------- windows
+const webPreferences = { preload: path.join(__dirname, '..', 'preload', 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false, backgroundThrottling: false };
+
+function harden(win: BrowserWindow) {
+  win.webContents.on('will-navigate', (e) => e.preventDefault());
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+}
+
+function createMainWindow() {
+  mainWin = new BrowserWindow({ width: 980, height: 700, minWidth: 760, minHeight: 560, show: false, title: 'Interviewly', backgroundColor: '#F5F6FA', webPreferences });
+  harden(mainWin);
+  void mainWin.loadFile(path.join(rendererDir, 'app.html'));
+  mainWin.once('ready-to-show', () => { if (!SMOKE) mainWin?.show(); });
+  mainWin.on('closed', () => { mainWin = null; });
+}
+
+function createOverlay() {
+  if (overlayWin) { overlayWin.showInactive(); return overlayWin; }
+  const s = settingsStore.read();
+  overlayWin = new BrowserWindow({
+    width: 420, height: 560, minWidth: 320, minHeight: 200, show: false, frame: false, alwaysOnTop: true,
+    resizable: true, skipTaskbar: false, backgroundColor: '#151C3F', title: 'Interviewly assistant', webPreferences,
+  });
+  // Protection must be on before the window is first composed, or the first frames can be captured.
+  if (s.hideFromScreenShare) overlayWin.setContentProtection(true);
+  overlayWin.setAlwaysOnTop(true, 'screen-saver');
+  overlayWin.setOpacity(s.overlayOpacity);
+  harden(overlayWin);
+  void overlayWin.loadFile(path.join(rendererDir, 'overlay.html'));
+  overlayWin.once('ready-to-show', () => { if (!SMOKE) overlayWin?.showInactive(); });
+  overlayWin.on('closed', () => { overlayWin = null; });
+  return overlayWin;
+}
+
+// ---------------------------------------------------------------- IPC
+function trusted(e: IpcMainInvokeEvent) { return (e.senderFrame?.url ?? '').startsWith(rendererPrefix); }
+function handle(channel: string, fn: (e: IpcMainInvokeEvent, ...args: any[]) => unknown) {
+  ipcMain.handle(channel, (e, ...args) => { if (!trusted(e)) throw new Error('Untrusted sender'); return fn(e, ...args); });
+}
+
+function registerIpc() {
+  handle(IPC.appInfo, () => ({ version: app.getVersion(), platform: process.platform, apiUrl: API_URL }));
+  handle(IPC.authState, () => authState);
+  handle(IPC.authSignIn, async () => { setAuth({ signedIn: false, pending: true }); await auth.start(); return true; });
+  handle(IPC.authSignOut, async () => { await auth.signOut(); setAuth({ signedIn: false }); return true; });
+  handle(IPC.privacyStatus, () => privacyStatus(overlayWin));
+  handle(IPC.privacySelfTest, async () => (overlayWin ? selfTest(overlayWin) : { ran: false, reason: 'Open the assistant first.' }));
+  handle(IPC.privacySet, (_e, on: boolean) => {
+    const s = { ...settingsStore.read(), hideFromScreenShare: Boolean(on) };
+    settingsStore.write(s);
+    overlayWin?.setContentProtection(s.hideFromScreenShare);
+    return privacyStatus(overlayWin);
+  });
+  handle(IPC.settingsGet, () => settingsStore.read());
+  handle(IPC.settingsSet, (_e, patch: Partial<LocalSettings>) => {
+    const cur = settingsStore.read();
+    const next: LocalSettings = {
+      hideFromScreenShare: typeof patch.hideFromScreenShare === 'boolean' ? patch.hideFromScreenShare : cur.hideFromScreenShare,
+      overlayOpacity: Math.min(1, Math.max(0.4, Number(patch.overlayOpacity ?? cur.overlayOpacity))),
+      overlayFontSize: Math.min(22, Math.max(14, Math.round(Number(patch.overlayFontSize ?? cur.overlayFontSize)))),
+    };
+    settingsStore.write(next);
+    overlayWin?.setOpacity(next.overlayOpacity);
+    overlayWin?.setContentProtection(next.hideFromScreenShare);
+    overlayWin?.webContents.send(IPC.settingsGet, next);
+    return next;
+  });
+  handle(IPC.hotkeysGet, () => ({ keys: hotkeyStore.read(), results: [] }));
+  handle(IPC.hotkeysSet, (_e, keys: Hotkeys) => {
+    const results = applyHotkeys(keys, onHotkey);
+    if (results.every((r) => r.ok)) hotkeyStore.write(keys);
+    else applyHotkeys(hotkeyStore.read(), onHotkey); // keep the last working set
+    return { keys: results.every((r) => r.ok) ? keys : hotkeyStore.read(), results };
+  });
+  handle(IPC.overlayOpen, () => { createOverlay(); return true; });
+  handle(IPC.overlayClose, () => { overlayWin?.close(); return true; });
+  handle(IPC.updateState, () => updateState);
+}
+
+function onHotkey(action: string) {
+  if (action === 'toggle') { if (!overlayWin) return; if (overlayWin.isVisible()) overlayWin.hide(); else overlayWin.showInactive(); return; }
+  overlayWin?.webContents.send(IPC.hotkey, action);
+}
+
+function deviceFingerprint() {
+  // Stable per user account on this machine; hashed again by the server.
+  return createHash('sha256').update(`${os.hostname()}|${os.userInfo().username}|${os.platform()}|${os.arch()}`).digest('hex');
+}
+
+// ---------------------------------------------------------------- start
+app.whenReady().then(async () => {
+  settingsStore = new JsonStore<LocalSettings>('settings', { hideFromScreenShare: true, overlayOpacity: 0.96, overlayFontSize: 16 });
+  hotkeyStore = new JsonStore<Hotkeys>('hotkeys', DEFAULT_HOTKEYS);
+  auth = new AuthClient({
+    apiUrl: API_URL, webUrl: WEB_URL, store: new KeychainStore(),
+    openExternal: (url) => shell.openExternal(url),
+    device: { fingerprint: deviceFingerprint(), platform: process.platform === 'darwin' ? 'MACOS' : 'WINDOWS', osVersion: os.release(), appVersion: app.getVersion(), label: os.hostname().slice(0, 60) },
+  });
+
+  const ses = session.defaultSession;
+  ses.setPermissionRequestHandler((wc, permission, cb, details) => cb((details?.requestingUrl ?? wc.getURL()).startsWith(rendererPrefix) && ['media', 'display-capture'].includes(permission)));
+  ses.setDisplayMediaRequestHandler((_req, cb) => { desktopCapturer.getSources({ types: ['screen'] }).then((s) => cb({ video: s[0], audio: 'loopback' })).catch(() => cb({})); });
+
+  registerIpc();
+  applyHotkeys(hotkeyStore.read(), onHotkey);
+  createMainWindow();
+  startUpdater((s) => { updateState = s; mainWin?.webContents.send(IPC.updateState, s); }, process.env.INTERVIEWLY_UPDATE_URL);
+
+  // Restore a session from the keychain without blocking start-up.
+  auth.me().then((me) => setAuth({ signedIn: true, email: me.email, name: me.name })).catch(() => setAuth({ signedIn: false }));
+  handleDeepLink(process.argv.find((a) => a.startsWith('interviewly://')));
+
+  if (SMOKE) await smoke();
+});
+
+async function smoke() {
+  const fail = (reason: string) => { console.log(JSON.stringify({ smoke: 'fail', reason })); app.exit(1); };
+  const timer = setTimeout(() => fail('timeout'), 20_000);
+  try {
+    await new Promise<void>((r) => mainWin!.webContents.once('did-finish-load', () => r()));
+    const ov = createOverlay();
+    await new Promise<void>((r) => ov.webContents.once('did-finish-load', () => r()));
+    const mainOk = await mainWin!.webContents.executeJavaScript('Boolean(window.interviewly && document.querySelector("[data-view]"))');
+    const ovOk = await ov.webContents.executeJavaScript('Boolean(window.interviewly && document.getElementById("answer"))');
+    const status = privacyStatus(ov);
+    const shots = process.env.INTERVIEWLY_SHOT_DIR;
+    if (shots) {
+      // Design review only: renders each view (ignoring sign-in state) and saves PNGs.
+      const { writeFileSync } = await import('node:fs');
+      for (const view of ['signin', 'home', 'settings']) {
+        await mainWin!.webContents.executeJavaScript(`document.querySelectorAll('[data-view]').forEach(s => s.hidden = s.dataset.view !== '${view}'); document.querySelector('.rail nav').hidden = '${view}' === 'signin';`);
+        await new Promise((r) => setTimeout(r, 150));
+        writeFileSync(path.join(shots, `main-${view}.png`), (await mainWin!.webContents.capturePage()).toPNG());
+      }
+      ov.webContents.send(IPC.hotkey, 'ask');
+      await new Promise((r) => setTimeout(r, 1500));
+      writeFileSync(path.join(shots, 'overlay.png'), (await ov.webContents.capturePage()).toPNG());
+    }
+    clearTimeout(timer);
+    const ok = mainOk && ovOk && status.protected === settingsStore.read().hideFromScreenShare;
+    console.log(JSON.stringify({ smoke: ok ? 'pass' : 'fail', electron: process.versions.electron, mainWindow: mainOk, overlay: ovOk, privacy: status, alwaysOnTop: ov.isAlwaysOnTop() }));
+    app.exit(ok ? 0 : 1);
+  } catch (e) { fail(String(e)); }
+}
+
+app.on('will-quit', () => { try { require('electron').globalShortcut.unregisterAll(); } catch { /* app is quitting */ } });
+app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
+app.on('activate', () => { if (!mainWin) createMainWindow(); });

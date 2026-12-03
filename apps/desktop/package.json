@@ -1,0 +1,21 @@
+{
+  "name": "@interviewly/desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Interviewly desktop app (Electron): overlay assistant, sign-in, audio capture.",
+  "main": "dist/main/main.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.main.json && tsc -p tsconfig.renderer.json && node scripts/copy-static.mjs",
+    "start": "npm run build && electron .",
+    "start:mac": "npm run build && open -n ../../node_modules/electron/dist/Electron.app --args \"$PWD\"",
+    "smoke": "npm run build && electron . --smoke",
+    "test": "tsc -p tsconfig.main.json && node --test test/*.test.mjs",
+    "typecheck": "tsc -p tsconfig.main.json --noEmit && tsc -p tsconfig.renderer.json --noEmit"
+  },
+  "dependencies": {
+    "electron-updater": "6.8.12"
+  },
+  "devDependencies": {
+    "electron": "45.3.4"
+  }
+}

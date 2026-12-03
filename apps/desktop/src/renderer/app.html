@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'">
+<title>Interviewly</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="shell">
+  <aside class="rail">
+    <div class="brand"><span class="mark" aria-hidden="true"></span>Interviewly</div>
+    <nav aria-label="Sections">
+      <button class="nav" data-go="home" aria-current="page">Home</button>
+      <button class="nav" data-go="settings">Settings</button>
+    </nav>
+    <p class="version" id="version"></p>
+  </aside>
+
+  <main>
+    <!-- Signed out -->
+    <section data-view="signin" hidden>
+      <div class="signin">
+        <h1 class="title">Sign in to start practising</h1>
+        <p class="lead">Your browser opens so you can sign in or create an account. You come back here automatically.</p>
+        <button class="btn primary" id="signin" type="button">Sign in with your browser</button>
+        <p class="status" id="signin-status" role="status"></p>
+        <p class="error" id="signin-error" role="alert" hidden></p>
+      </div>
+    </section>
+
+    <!-- Signed in -->
+    <section data-view="home" hidden>
+      <header class="page-head">
+        <h1 class="title" id="hello">Welcome back</h1>
+        <button class="btn ghost" id="signout" type="button">Sign out</button>
+      </header>
+
+      <div class="panel start">
+        <div>
+          <h2 class="h3">Live assistant</h2>
+          <p class="muted">Opens the floating window that listens to the interview and suggests answers.</p>
+        </div>
+        <button class="btn primary" id="open-overlay" type="button">Open assistant</button>
+      </div>
+
+      <div class="panel" id="privacy-panel">
+        <div class="row">
+          <div>
+            <h2 class="h3">Hide from screen sharing</h2>
+            <p class="muted" id="privacy-note">Open the assistant to check how well it is hidden on this computer.</p>
+          </div>
+          <span class="chip" id="privacy-chip">Not checked</span>
+        </div>
+        <div class="row actions">
+          <button class="btn" id="self-test" type="button">Run the screen-share test</button>
+          <p class="status" id="self-test-result" role="status"></p>
+        </div>
+      </div>
+
+      <p class="update" id="update" hidden></p>
+    </section>
+
+    <!-- Settings -->
+    <section data-view="settings" hidden>
+      <header class="page-head"><h1 class="title">Settings</h1></header>
+
+      <form class="panel" id="look">
+        <h2 class="h3">Assistant window</h2>
+        <label class="switch"><input type="checkbox" id="hide-share"> <span>Hide the assistant when I share my screen</span></label>
+        <label class="field">Opacity <input type="range" id="opacity" min="0.4" max="1" step="0.02"> <output id="opacity-out"></output></label>
+        <label class="field">Text size <input type="range" id="font" min="14" max="22" step="1"> <output id="font-out"></output></label>
+      </form>
+
+      <form class="panel" id="keys">
+        <h2 class="h3">Keyboard shortcuts</h2>
+        <p class="muted">Click a shortcut, then press the new keys. They work even when another app is in front.</p>
+        <div class="keys" id="key-list"></div>
+        <p class="error" id="key-error" role="alert" hidden></p>
+        <div class="row actions"><button class="btn" id="keys-reset" type="button">Restore defaults</button></div>
+      </form>
+    </section>
+  </main>
+</div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
