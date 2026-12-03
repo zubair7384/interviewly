@@ -9,6 +9,7 @@ import { APP_CONFIG, type AppConfig } from '../platform/config';
 import { PrismaService } from '../platform/prisma.service';
 import { encrypt } from '../platform/crypto';
 import { SpeechService } from '../speech/speech.service';
+import { AnswerService } from '../ai/answer.service';
 import { LiveSession, type EndReason } from './live-session';
 import { TicketStore } from './tickets';
 
@@ -37,6 +38,7 @@ export class RealtimeGateway implements OnApplicationBootstrap, OnApplicationShu
     private readonly tickets: TicketStore,
     private readonly speech: SpeechService,
     private readonly registry: SessionRegistry,
+    private readonly answers: AnswerService,
   ) {}
 
   onApplicationBootstrap() {
@@ -91,6 +93,7 @@ export class RealtimeGateway implements OnApplicationBootstrap, OnApplicationShu
       finish: async (billableSeconds: number, reason: EndReason) => {
         await db.interviewSession.updateMany({ where: { id: sessionId, status: { notIn: ['ENDED', 'FAILED'] } }, data: { status: reason === 'ERROR' ? 'FAILED' : 'ENDED', endedAt: new Date(), billableSeconds } });
       },
+      classify: (text) => this.answers.classify(text, { userId, sessionId }),
       onClosed: () => this.registry.remove(live),
       log: (m) => this.log.warn(`${sessionId}: ${m}`),
     }, this.cfg.REALTIME_AUDIO_AHEAD_MS);

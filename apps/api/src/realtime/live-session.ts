@@ -15,6 +15,8 @@ export interface LiveSessionDeps {
   markActive(provider: string | null): Promise<void>;
   setStatus(status: 'ACTIVE' | 'PAUSED'): Promise<void>;
   finish(billableSeconds: number, reason: EndReason): Promise<void>;
+  /** Second-stage check for utterances the rules could not decide (milestone 8). */
+  classify?(text: string): Promise<{ isQuestion: boolean; type: string }>;
   onClosed(): void;
   log(msg: string): void;
 }
@@ -190,7 +192,14 @@ export class LiveSession {
     this.send('transcript.final', { utteranceSeq: seq, speaker, text, startedMs: e.startMs, endedMs: e.endMs });
     if (d?.isQuestion) this.send('question.detected', { utteranceSeq: seq, text, type: d.type, confidence: d.confidence, speculative: false, uncertain: false });
     else if (spec) this.send('question.retracted', { utteranceSeq: seq });
-    else if (d?.uncertain) this.send('question.uncertain', { utteranceSeq: seq, text });
+    else if (d?.uncertain) {
+      this.send('question.uncertain', { utteranceSeq: seq, text });
+      if (this.deps.classify) {
+        void this.deps.classify(text).then((c) => {
+          if (c.isQuestion && !this.ended) this.send('question.detected', { utteranceSeq: seq, text, type: c.type, confidence: 0.7, speculative: false, classifiedBy: 'model' });
+        }).catch(() => undefined);
+      }
+    }
     void this.deps.saveUtterance({ seq, speaker, text, startedMs: e.startMs, endedMs: e.endMs, isQuestion: Boolean(d?.isQuestion), confidence: d ? d.confidence : null })
       .catch((err) => this.deps.log(`saving utterance failed: ${(err as Error).message}`));
   }

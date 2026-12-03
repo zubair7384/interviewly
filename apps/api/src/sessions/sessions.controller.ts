@@ -33,8 +33,13 @@ export class SessionsController {
   @HttpCode(201)
   async create(@CurrentUser() u: AuthUser, @Body() body: unknown, @Req() req: any) {
     const d = parse(CreateSessionRequest, body);
+    for (const [docId, kind] of [[d.resumeId, 'RESUME'], [d.jobId, 'JOB_DESCRIPTION']] as const) {
+      if (!docId) continue;
+      const doc = await this.db.document.findUnique({ where: { id: docId }, select: { userId: true, kind: true, deletedAt: true } });
+      if (!doc || doc.userId !== u.id || doc.deletedAt || doc.kind !== kind) throw notFound(kind === 'RESUME' ? 'Resume' : 'Job description');
+    }
     const s = await this.db.$transaction(async (tx) => {
-      const s = await tx.interviewSession.create({ data: { userId: u.id, deviceId: u.deviceId ?? null, mode: d.mode, company: d.company, role: d.role, language: d.language, sttMode: 'CLOUD' } });
+      const s = await tx.interviewSession.create({ data: { userId: u.id, deviceId: u.deviceId ?? null, mode: d.mode, company: d.company, role: d.role, language: d.language, sttMode: 'CLOUD', resumeId: d.resumeId ?? null, jobId: d.jobId ?? null } });
       await tx.consentRecord.create({ data: { userId: u.id, sessionId: s.id, type: 'RECORDING_REMINDER', policyVersion: d.policyVersion, ipHash: req.ip ? sha256(req.ip) : null } });
       return s;
     });

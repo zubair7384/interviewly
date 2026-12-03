@@ -27,6 +27,14 @@ const EnvSchema = z.object({
   SPEECH_STALL_MS: z.coerce.number().int().positive().default(1500),
   /** How far audio may run ahead of wall-clock time on one connection before it is refused. */
   REALTIME_AUDIO_AHEAD_MS: z.coerce.number().int().positive().default(5000),
+  /** Language model providers (milestone 8). A route in ai_routes is skipped while its provider has no key. */
+  ANTHROPIC_API_KEY: z.string().default(''),
+  OPENAI_API_KEY: z.string().default(''),
+  OPENAI_BASE_URL: z.string().url().default('https://api.openai.com/v1'),
+  GEMINI_API_KEY: z.string().default(''),
+  GEMINI_BASE_URL: z.string().url().default('https://generativelanguage.googleapis.com/v1beta/openai'),
+  /** "1" adds the offline fake model as a last-resort route. Development and tests only. */
+  AI_FAKE: z.enum(['0', '1']).default('0'),
 });
 
 export type AppConfig = z.infer<typeof EnvSchema> & { corsOrigins: string[]; dataKey: Buffer; speechProviders: string[] };

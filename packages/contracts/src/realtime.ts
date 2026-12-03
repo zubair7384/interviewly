@@ -74,6 +74,8 @@ export const CreateSessionRequest = z.object({
   company: z.string().trim().max(120).optional(),
   role: z.string().trim().max(120).optional(),
   language: z.enum(['en', 'ur-en']).default('en'),
+  resumeId: z.string().uuid().optional(),
+  jobId: z.string().uuid().optional(),
   /** The user confirmed the reminder to follow local recording laws and employer rules. */
   recordingReminderAccepted: z.literal(true),
   policyVersion: z.string().min(1).max(32),
@@ -82,3 +84,10 @@ export type CreateSessionRequest = z.infer<typeof CreateSessionRequest>;
 
 export const WsTicket = z.object({ url: z.string(), ticket: z.string(), expiresIn: z.number().int() });
 export type WsTicket = z.infer<typeof WsTicket>;
+
+export const CreateDocumentRequest = z.object({
+  kind: z.enum(['RESUME', 'JOB_DESCRIPTION']),
+  title: z.string().trim().min(1).max(120),
+  text: z.string().trim().min(40, 'Paste at least a few lines.').max(40_000, 'Keep it under 40,000 characters.'),
+}).strict();
+export type CreateDocumentRequest = z.infer<typeof CreateDocumentRequest>;

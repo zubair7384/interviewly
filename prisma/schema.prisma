@@ -602,7 +602,7 @@ model AiRequest {
   outputTokens Int             @map("output_tokens")
   latencyMs    Int             @map("latency_ms")
   ttftMs       Int?            @map("ttft_ms")
-  costUsd      Decimal         @map("cost_usd") @db.Decimal(12, 6)
+  costUsd      Decimal?        @map("cost_usd") @db.Decimal(12, 6) // null when the route has no confirmed price
   status       AiRequestStatus
   createdAt    DateTime        @default(now()) @map("created_at")
 
@@ -612,6 +612,29 @@ model AiRequest {
   @@index([createdAt])
   @@index([userId, createdAt])
   @@map("ai_requests")
+}
+
+// One row per model choice for a purpose and tier, tried in priority order (decision record 7).
+// Editable without a release; the admin dashboard (milestone 12) changes these rows.
+model AiRoute {
+  id                 String    @id @default(uuid()) @db.Uuid
+  purpose            AiPurpose
+  tier               ModelTier
+  priority           Int
+  provider           String
+  model              String
+  enabled            Boolean   @default(true)
+  maxTokens          Int       @default(600) @map("max_tokens")
+  firstTokenTimeoutMs Int      @default(3000) @map("first_token_timeout_ms")
+  // Prices in USD per million tokens; null until confirmed from the provider price page.
+  inputUsdPerM       Decimal?  @map("input_usd_per_m") @db.Decimal(10, 4)
+  cachedUsdPerM      Decimal?  @map("cached_usd_per_m") @db.Decimal(10, 4)
+  outputUsdPerM      Decimal?  @map("output_usd_per_m") @db.Decimal(10, 4)
+  params             Json      @default("{}")
+  updatedAt          DateTime  @updatedAt @map("updated_at")
+
+  @@unique([purpose, tier, priority])
+  @@map("ai_routes")
 }
 
 // ---------- Operations ----------

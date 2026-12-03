@@ -6,6 +6,7 @@ import { ProblemFilter } from './platform/errors';
 import { AuthModule } from './auth/auth.module';
 import { UsersModule } from './users/users.module';
 import { SessionsModule } from './sessions/sessions.module';
+import { AiModule } from './ai/ai.module';
 
 @Module({
   imports: [
@@ -14,6 +15,7 @@ import { SessionsModule } from './sessions/sessions.module';
     PlatformModule,
     AuthModule,
     UsersModule,
+    AiModule,
     SessionsModule,
   ],
   providers: [
