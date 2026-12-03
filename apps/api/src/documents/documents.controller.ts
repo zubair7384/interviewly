@@ -1,5 +1,8 @@
-import { Body, Controller, Delete, Get, HttpCode, Inject, Param, ParseUUIDPipe, Post, UseGuards } from '@nestjs/common';
-import { CreateDocumentRequest } from '@interviewly/contracts';
+import { Body, Controller, Delete, Get, HttpCode, Inject, Param, ParseUUIDPipe, Post, Query, Req, UseGuards } from '@nestjs/common';
+import type { FastifyRequest } from 'fastify';
+import { CreateDocumentRequest, ErrorCode } from '@interviewly/contracts';
+import { AppError } from '../platform/errors';
+import { ExtractError, extractText } from './extract';
 import { APP_CONFIG, type AppConfig } from '../platform/config';
 import { PrismaService } from '../platform/prisma.service';
 import { notFound, parse } from '../platform/errors';
@@ -11,10 +14,7 @@ const view = (d: { id: string; kind: string; title: string; status: string; crea
   ...(withSummary ? { summary: openJson(d.summary, key) } : {}),
 });
 
-/**
- * Resumes and job descriptions. Milestone 8 accepts pasted text; file upload with PDF and Word text
- * extraction is added with the web app's upload screen (milestone 10).
- */
+/** Resumes and job descriptions, as pasted text or an uploaded PDF, Word or text file. */
 @Controller('documents')
 @UseGuards(AuthGuard)
 export class DocumentsController {
@@ -24,6 +24,25 @@ export class DocumentsController {
   @HttpCode(202)
   async create(@CurrentUser() u: AuthUser, @Body() body: unknown) {
     const d = parse(CreateDocumentRequest, body);
+    return view(await this.docs.create(u.id, d.kind, d.title, d.text), this.cfg.dataKey);
+  }
+
+  /** Multipart upload with one file field. `kind` and `title` are query parameters. */
+  @Post('upload')
+  @HttpCode(202)
+  async upload(@CurrentUser() u: AuthUser, @Req() req: FastifyRequest, @Query('kind') kind?: string, @Query('title') title?: string) {
+    if (!req.isMultipart()) throw new AppError(415, ErrorCode.VALIDATION, 'Send the file as multipart/form-data.');
+    const file = await req.file();
+    if (!file) throw new AppError(422, ErrorCode.VALIDATION, 'No file was attached.');
+    const buf = await file.toBuffer().catch(() => { throw new AppError(422, ErrorCode.VALIDATION, 'The file is larger than 5 MB.'); });
+    if (file.file.truncated) throw new AppError(422, ErrorCode.VALIDATION, 'The file is larger than 5 MB.');
+    let text: string;
+    try { ({ text } = await extractText(buf)); } catch (e) {
+      if (e instanceof ExtractError) throw new AppError(e.status, ErrorCode.VALIDATION, e.message);
+      throw e;
+    }
+    const name = (title || file.filename || 'Resume').replace(/\.(pdf|docx|txt|md)$/i, '').slice(0, 120);
+    const d = parse(CreateDocumentRequest, { kind: kind ?? 'RESUME', title: name, text });
     return view(await this.docs.create(u.id, d.kind, d.title, d.text), this.cfg.dataKey);
   }
 

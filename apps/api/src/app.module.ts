@@ -11,7 +11,7 @@ import { AiModule } from './ai/ai.module';
 @Module({
   imports: [
     // In-memory limits for one instance; the Redis store replaces this when the API runs on several hosts.
-    ThrottlerModule.forRoot({ throttlers: [{ name: 'default', ttl: 60_000, limit: 120 }], skipIf: () => process.env.NODE_ENV === 'test' && process.env.THROTTLE_IN_TEST !== '1' }),
+    ThrottlerModule.forRoot({ throttlers: [{ name: 'default', ttl: 60_000, limit: 120 }], skipIf: () => (process.env.NODE_ENV === 'test' && process.env.THROTTLE_IN_TEST !== '1') || (process.env.THROTTLE_DISABLED === '1' && process.env.NODE_ENV !== 'production') }),
     PlatformModule,
     AuthModule,
     UsersModule,

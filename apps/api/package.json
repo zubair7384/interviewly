@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.10.0",
+    "@fastify/multipart": "10.1.9",
     "@interviewly/contracts": "0.1.0",
     "@nestjs/common": "11.2.11",
     "@nestjs/core": "11.2.11",
@@ -23,8 +24,10 @@
     "@nestjs/throttler": "6.8.0",
     "argon2": "0.45.2",
     "ioredis": "6.0.0",
+    "mammoth": "1.13.0",
     "reflect-metadata": "0.2.2",
     "rxjs": "7.8.2",
+    "unpdf": "2.2.1",
     "ws": "8.23.0",
     "zod": "4.6.7"
   },

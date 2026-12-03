@@ -13,6 +13,10 @@ const EnvSchema = z.object({
   CORS_ORIGINS: z.string().default('http://localhost:3001'),
   DEVICE_LIMIT: z.coerce.number().int().positive().default(2),
   DESKTOP_REDIRECT: z.string().default('interviewly://auth'),
+  /** Proxies whose X-Forwarded-For is believed (the web server and load balancer). Comma-separated IPs or CIDRs, or "loopback". */
+  TRUST_PROXY: z.string().default('loopback,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16'),
+  /** "1" turns rate limits off. Development only (browser tests send everything from one address); refused in production. */
+  THROTTLE_DISABLED: z.enum(['0', '1']).default('0'),
   /** Redis for shared state across API instances (tickets now; rate limits and jobs later). Empty = in memory, one instance only. */
   REDIS_URL: z.string().default(''),
   /** Public WebSocket base for desktop clients, for example wss://api.example.com. Defaults to this server. */

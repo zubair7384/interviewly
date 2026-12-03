@@ -17,5 +17,12 @@ export class DevMailer extends Mailer {
   async send(to: string, subject: string, text: string) {
     this.outbox.push({ to, subject, text, sentAt: new Date() });
     if (process.env.NODE_ENV !== 'test') this.log.log(`to ${to}: ${subject}\n${text}`);
+    // Browser tests read verification links from this file. Never in production (the real mailer is used there).
+    const dir = process.env.DEV_MAIL_DIR;
+    if (dir && process.env.NODE_ENV !== 'production') {
+      const { appendFileSync, mkdirSync } = await import('node:fs');
+      mkdirSync(dir, { recursive: true });
+      appendFileSync(`${dir}/outbox.jsonl`, `${JSON.stringify({ to, subject, text, sentAt: new Date().toISOString() })}\n`);
+    }
   }
 }

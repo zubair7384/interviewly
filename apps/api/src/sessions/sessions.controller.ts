@@ -81,7 +81,12 @@ export class SessionsController {
   async transcript(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
     await this.own(u, id);
     const rows = await this.db.utterance.findMany({ where: { sessionId: id }, orderBy: { seq: 'asc' } });
-    return { items: rows.map((r) => ({ seq: r.seq, speaker: r.speaker, text: decrypt(r.textEnc, this.cfg.dataKey), startedMs: r.startedMs, endedMs: r.endedMs, isQuestion: r.isQuestion })) };
+    const answers = await this.db.answer.findMany({ where: { sessionId: id }, orderBy: { createdAt: 'asc' }, include: { utterance: { select: { seq: true } } } });
+    const key = this.cfg.dataKey;
+    return {
+      items: rows.map((r) => ({ seq: r.seq, speaker: r.speaker, text: decrypt(r.textEnc, key), startedMs: r.startedMs, endedMs: r.endedMs, isQuestion: r.isQuestion })),
+      answers: answers.map((a) => ({ id: a.id, utteranceSeq: a.utterance?.seq ?? null, status: a.status, tier: a.tier, text: a.textEnc ? decrypt(a.textEnc, key) : '', ttftMs: a.ttftMs, createdAt: a.createdAt })),
+    };
   }
 
   private async own(u: AuthUser, id: string) {

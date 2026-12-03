@@ -1,0 +1,23 @@
+{
+  "name": "@interviewly/web",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Interviewly web app (Next.js): marketing page, accounts, resumes, history, settings, desktop sign-in approval.",
+  "scripts": {
+    "dev": "next dev -p 3001",
+    "build": "next build",
+    "start": "next start -p 3001",
+    "typecheck": "tsc --noEmit",
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "next": "16.4.6",
+    "react": "19.1.10",
+    "react-dom": "19.1.10"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0"
+  }
+}

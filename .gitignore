@@ -17,3 +17,9 @@ recordings/
 .DS_Store
 __pycache__/
 *.log
+
+# Web build and browser test output
+.next/
+apps/web/test-results/
+apps/web/playwright-report/
+*.tsbuildinfo

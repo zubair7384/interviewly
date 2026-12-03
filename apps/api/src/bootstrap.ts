@@ -4,18 +4,23 @@ import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fa
 import { RequestMethod } from '@nestjs/common';
 import { AppModule } from './app.module';
 import { loadConfig } from './platform/config';
+import multipart from '@fastify/multipart';
+import { MAX_UPLOAD_BYTES } from './documents/extract';
 
 /** Builds the configured app; shared by main.ts and the end-to-end tests. */
 export async function createApp(opts: { logger?: false } = {}) {
   const cfg = loadConfig();
+  if (cfg.THROTTLE_DISABLED === '1' && cfg.NODE_ENV === 'production') throw new Error('THROTTLE_DISABLED cannot be used in production.');
   const app = await NestFactory.create<NestFastifyApplication>(
     AppModule,
-    new FastifyAdapter({ trustProxy: true, bodyLimit: 1_048_576 }),
+    new FastifyAdapter({ trustProxy: cfg.TRUST_PROXY.split(',').map((x) => x.trim()).filter(Boolean), bodyLimit: 1_048_576 }),
     { logger: opts.logger ?? ['error', 'warn', 'log'] },
   );
   app.setGlobalPrefix('v1', { exclude: [{ path: 'health', method: RequestMethod.GET }, { path: 'ready', method: RequestMethod.GET }] });
   app.enableCors({ origin: cfg.corsOrigins, credentials: false });
   const fastify = app.getHttpAdapter().getInstance();
+  // Resume uploads: one file, 5 MB, no other fields parsed as files.
+  await app.register(multipart as any, { limits: { fileSize: MAX_UPLOAD_BYTES, files: 1, fields: 5, parts: 6 } });
   fastify.addHook('onSend', async (_req, reply) => {
     reply.header('X-Content-Type-Options', 'nosniff');
     reply.header('Referrer-Policy', 'no-referrer');
