@@ -52,7 +52,9 @@
 | `answer.delta` | `answerId`, `text` | Append in order |
 | `answer.done` | `answerId`, `ttftMs`, `usage` | |
 | `answer.error` | `answerId`, `code`, `retryable` | After fallback has failed |
-| `stt.status` | `provider`, `state` (`ok`, `degraded`, `failover`) | Shown as a small status message |
+| `stt.status` | `channel`, `provider`, `state` (`ok`, `failover`, `down`), `reason`, `switchMs` | Shown as a small status message. `down` means every provider failed; the server keeps retrying |
+| `question.uncertain` | `utteranceSeq`, `text` | Added in milestone 7: the rules found no question but could not rule one out; the classifier model decides (milestone 8) |
+| `session.paused` / `session.resumed` | none | Added in milestone 7: confirms `session.pause` and `session.resume` |
 | `usage.update` | `remainingSeconds` | Every 60 seconds |
 | `usage.warning` | `remainingSeconds` | At 10 and 2 minutes |
 | `usage.grace` | `graceSeconds` | Hours ran out; the session may continue for up to 10 grace minutes |
@@ -66,5 +68,7 @@
 - **Metering:** the server counts session time from `session.ready` to `session.end` or disconnect, excluding pauses, in 15-second steps. Disconnects longer than 2 minutes end the session.
 - **Reconnect:** the client gets a new ticket, sends `session.start` with `lastServerSeq`, and the server replays newer events. Audio during the gap is not replayed.
 - **Backpressure:** if the client's socket buffer passes 1 MB, the server drops `transcript.partial` events first, then batches `answer.delta`.
-- **Close codes:** 4001 invalid ticket, 4003 suspended, 4009 replaced, 4029 rate limited, 4402 no hours left.
+- **Close codes:** 4001 invalid ticket, 4003 suspended, 4009 replaced, 4029 rate limited, 4400 protocol error (no `session.start` within 10 seconds), 4402 no hours left.
+- **Audio rate (milestone 7):** on each connection, audio on a channel may run at most 5 seconds ahead of wall-clock time (a catch-up allowance); beyond that the server sends `RATE_LIMITED` and closes with 4029. Frame sequence numbers and the capture clock may restart on a new connection.
+- **Silence (milestone 7):** the desktop app does not send long silences. It sends speech plus 320 ms before it and 1.2 seconds after it, and reports changes with `audio.vad`. The capture clock keeps running, so timestamps stay aligned.
 - **Versioning:** `v` in every envelope; breaking changes raise it and the server supports the previous version for 90 days.

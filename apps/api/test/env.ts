@@ -5,3 +5,4 @@ process.env.JWT_SECRET = 'test-only-secret-that-is-long-enough-1234567890';
 process.env.DATA_KEY = Buffer.alloc(32, 7).toString('base64');
 process.env.WEB_URL = 'http://localhost:3001';
 process.env.DEVICE_LIMIT = '2';
+process.env.SPEECH_PROVIDERS = 'fake';

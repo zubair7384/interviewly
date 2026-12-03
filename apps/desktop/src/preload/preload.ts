@@ -9,6 +9,9 @@ const IPC: typeof Channels = {
   privacyStatus: 'privacy:status', privacySelfTest: 'privacy:selfTest', privacySet: 'privacy:set',
   settingsGet: 'settings:get', settingsSet: 'settings:set', hotkeysGet: 'hotkeys:get', hotkeysSet: 'hotkeys:set',
   hotkey: 'hotkey', overlayOpen: 'overlay:open', overlayClose: 'overlay:close', updateState: 'update:state', appInfo: 'app:info',
+  sessionStart: 'session:start', sessionStop: 'session:stop', sessionPause: 'session:pause', sessionEvent: 'session:event', sessionState: 'session:state',
+  audioLevels: 'audio:levels', audioStatus: 'audio:status', captureCommand: 'capture:command', captureFrame: 'capture:frame',
+  captureVad: 'capture:vad', captureLevel: 'capture:level', captureStatus: 'capture:status',
 };
 
 const on = (channel: string) => (cb: (v: any) => void) => {
@@ -42,4 +45,23 @@ contextBridge.exposeInMainWorld('interviewly', {
   },
   overlay: { open: () => ipcRenderer.invoke(IPC.overlayOpen), close: () => ipcRenderer.invoke(IPC.overlayClose) },
   updates: { state: () => ipcRenderer.invoke(IPC.updateState), onChange: on(IPC.updateState) },
+  session: {
+    start: (req: unknown) => ipcRenderer.invoke(IPC.sessionStart, req),
+    stop: () => ipcRenderer.invoke(IPC.sessionStop),
+    togglePause: () => ipcRenderer.invoke(IPC.sessionPause),
+    state: () => ipcRenderer.invoke(IPC.sessionState),
+    onEvent: on(IPC.sessionEvent),
+    onState: on(IPC.sessionState),
+    onLevels: on(IPC.audioLevels),
+    onAudioStatus: on(IPC.audioStatus),
+  },
+});
+
+// Used only by the hidden capture window.
+contextBridge.exposeInMainWorld('interviewlyCapture', {
+  onCommand: (cb: (c: unknown) => void) => { ipcRenderer.on(IPC.captureCommand, (_e, c) => cb(c)); },
+  frame: (channel: number, pcm: ArrayBuffer, captureMs: number) => ipcRenderer.send(IPC.captureFrame, channel, pcm, captureMs),
+  vad: (channel: number, state: string, atMs: number) => ipcRenderer.send(IPC.captureVad, channel, state, atMs),
+  level: (levels: unknown) => ipcRenderer.send(IPC.captureLevel, levels),
+  status: (s: unknown) => ipcRenderer.send(IPC.captureStatus, s),
 });

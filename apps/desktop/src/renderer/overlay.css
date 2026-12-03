@@ -34,3 +34,22 @@ html, body { height: 100%; background: var(--ink); color: var(--text); font-size
 @keyframes caret-blink { to { visibility: hidden; } }
 .foot { padding: 8px 14px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
 @media (prefers-reduced-motion: reduce) { .tok.fade, .caret { animation: none; } }
+.setup { flex: 1; overflow: auto; padding: 18px 16px; display: flex; flex-direction: column; gap: 12px; }
+.setup h1 { font-size: 17px; font-weight: 700; }
+.setup label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.setup input:not([type]) { height: 36px; padding: 0 10px; border-radius: 6px; border: 1px solid rgba(255,255,255,.22); background: rgba(255,255,255,.04); color: var(--text); font: inherit; font-size: 14px; }
+.setup input:focus-visible, .setup .check input:focus-visible { outline: 3px solid #B9C0F2; outline-offset: 1px; }
+.setup .check { flex-direction: row; align-items: flex-start; gap: 10px; font-weight: 400; color: var(--text); line-height: 1.45; }
+.setup .check input { margin-top: 3px; width: 16px; height: 16px; accent-color: var(--marigold); flex: none; }
+.live { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.heard { color: var(--muted); font-size: .85em; min-height: 1.5em; }
+.meters { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 8px 16px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+.meter { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: center; }
+.bar { height: 5px; background: rgba(255,255,255,.08); border-radius: 999px; overflow: hidden; }
+.bar b { display: block; height: 100%; width: 0; background: #6FD3A4; transition: width .08s linear; }
+.controls { display: flex; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--line); }
+.overlay button:not(.icon) { font: 700 13px inherit; font-family: inherit; height: 34px; padding: 0 14px; border-radius: 6px; border: 1px solid rgba(255,255,255,.22); background: transparent; color: var(--text); cursor: pointer; }
+.overlay button.primary { background: #2E3FA3; border-color: #2E3FA3; align-self: flex-start; }
+.overlay button:disabled { opacity: .45; cursor: default; }
+.overlay button:focus-visible { outline: 3px solid #B9C0F2; outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .bar b { transition: none; } }

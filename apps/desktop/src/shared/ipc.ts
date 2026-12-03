@@ -16,7 +16,22 @@ export const IPC = {
   overlayClose: 'overlay:close',
   updateState: 'update:state',
   appInfo: 'app:info',
+  sessionStart: 'session:start',
+  sessionStop: 'session:stop',
+  sessionPause: 'session:pause',
+  sessionEvent: 'session:event',
+  sessionState: 'session:state',
+  audioLevels: 'audio:levels',
+  audioStatus: 'audio:status',
+  captureCommand: 'capture:command',
+  captureFrame: 'capture:frame',
+  captureVad: 'capture:vad',
+  captureLevel: 'capture:level',
+  captureStatus: 'capture:status',
 } as const;
+
+export interface SessionStartRequest { company?: string; role?: string; recordingReminderAccepted: boolean }
+export interface SessionStateInfo { state: 'idle' | 'connecting' | 'live' | 'reconnecting' | 'ended'; paused: boolean; sessionId: string | null; error?: string }
 
 export type HotkeyAction = 'ask' | 'shorter' | 'toggle' | 'pause';
 export type Hotkeys = Record<HotkeyAction, string>;

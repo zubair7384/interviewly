@@ -9,11 +9,12 @@
     "start": "npm run build && electron .",
     "start:mac": "npm run build && open -n ../../node_modules/electron/dist/Electron.app --args \"$PWD\"",
     "smoke": "npm run build && electron . --smoke",
-    "test": "tsc -p tsconfig.main.json && node --test test/*.test.mjs",
+    "test": "tsc -p tsconfig.main.json && tsc -p tsconfig.renderer.json && node --test test/*.test.mjs",
     "typecheck": "tsc -p tsconfig.main.json --noEmit && tsc -p tsconfig.renderer.json --noEmit"
   },
   "dependencies": {
-    "electron-updater": "6.8.12"
+    "electron-updater": "6.8.12",
+    "@interviewly/contracts": "0.1.0"
   },
   "devDependencies": {
     "electron": "45.3.4"

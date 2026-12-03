@@ -1,13 +1,23 @@
-// Overlay shell for milestone 6: window chrome, privacy badge, shortcuts and settings. Live audio,
-// transcription and answers connect here in milestones 7 and 8.
+// Overlay: session set-up, live transcript and detected questions, audio levels, pause and end.
+// Suggested answers stream into #answer once milestone 8 and 9 connect the AI service.
+// Server text is always inserted with textContent, never as HTML.
 import { $, bridge, prettyKey } from './bridge.js';
 import { TextStreamer } from './stream-text.js';
-import type { LocalSettings } from '../shared/ipc';
+import type { LocalSettings, SessionStateInfo } from '../shared/ipc';
 
-const answer = new TextStreamer($('#answer'), { structured: true, onFrame: () => { const b = $('#body'); b.scrollTop = b.scrollHeight; } });
-let paused = false;
+const body = $('#body');
+let stick = true;
+body.addEventListener('scroll', () => { stick = body.scrollHeight - body.scrollTop - body.clientHeight < 24; });
+const follow = () => { if (stick) body.scrollTop = body.scrollHeight; };
+const answer = new TextStreamer($('#answer'), { structured: true, onFrame: follow });
+const question = new TextStreamer($('#question'), { minCharsPerFrame: 2, catchUp: 0.25, onFrame: follow });
+const heard = new TextStreamer($('#heard'), { minCharsPerFrame: 2, catchUp: 0.3 });
+let session: SessionStateInfo = { state: 'idle', paused: false, sessionId: null };
+let micWarning = '';
 
 function applySettings(s: LocalSettings) { document.documentElement.style.setProperty('--fs', `${s.overlayFontSize}px`); }
+function banner(msg: string) { const b = $('#banner'); b.hidden = !msg; b.textContent = msg; }
+function setState(label: string, cls = '') { $('#state').textContent = label; $('#pulse').className = `pulse ${cls}`; }
 
 async function refreshPrivacy() {
   const st = await bridge.privacy.status();
@@ -17,30 +27,82 @@ async function refreshPrivacy() {
   el.title = st.note;
 }
 
+function renderSession(s: SessionStateInfo) {
+  session = s;
+  const running = s.state === 'connecting' || s.state === 'live' || s.state === 'reconnecting';
+  $('#setup').hidden = running;
+  $('#live').hidden = !running;
+  $<HTMLButtonElement>('#start').disabled = s.state === 'connecting';
+  $('#pause').textContent = s.paused ? 'Resume' : 'Pause';
+  if (s.state === 'connecting') setState('Connecting', 'think');
+  else if (s.state === 'reconnecting') setState('Reconnecting', 'think');
+  else if (s.state === 'live') setState(s.paused ? 'Paused' : 'Listening', s.paused ? '' : 'live');
+  else setState('Ready');
+  const err = $('#setup-error');
+  err.hidden = !s.error;
+  err.textContent = s.error ?? '';
+}
+
+function onEvent(m: { type: string; data: any }) {
+  const d = m.data ?? {};
+  switch (m.type) {
+    case 'transcript.partial':
+      if (d.speaker === 'INTERVIEWER') heard.set(d.text);
+      break;
+    case 'transcript.final':
+      if (d.speaker === 'INTERVIEWER') { heard.set(d.text); heard.finish(); }
+      break;
+    case 'question.detected':
+      question.reset(); question.push(d.text); question.finish();
+      heard.reset();
+      if (!d.speculative) { answer.reset(); answer.push('Suggested answers will appear here.'); answer.finish(); }
+      break;
+    case 'question.retracted':
+      question.reset();
+      break;
+    case 'stt.status':
+      if (d.state === 'down') banner('The speech service is unavailable. Retrying…');
+      else if (d.state === 'failover') banner('');
+      else if (d.state === 'ok') banner(micWarning);
+      break;
+    case 'error':
+      if (d.code !== 'NOT_AVAILABLE') banner(d.message);
+      break;
+    case 'session.ended':
+      question.reset(); heard.reset(); answer.reset(); banner('');
+      break;
+  }
+}
+
 async function init() {
   const info = await bridge.appInfo();
   const keys = (await bridge.hotkeys.get()).keys;
-  $('#hint').textContent = `${prettyKey(keys.ask, info.platform)} answer  ·  ${prettyKey(keys.toggle, info.platform)} hide`;
+  $('#hint').textContent = `${prettyKey(keys.pause, info.platform)} pause  ·  ${prettyKey(keys.toggle, info.platform)} hide`;
   $('#close').addEventListener('click', () => void bridge.overlay.close());
   applySettings(await bridge.settings.get());
   bridge.settings.onChange((s) => { applySettings(s); void refreshPrivacy(); });
 
-  bridge.hotkeys.onPress((action) => {
-    if (action === 'pause') {
-      paused = !paused;
-      $('#state').textContent = paused ? 'Paused' : 'Ready';
-      $('#pulse').className = 'pulse' + (paused ? '' : ' live');
-    }
-    if (action === 'ask') {
-      // Placeholder until the realtime session lands (milestone 8): shows the streaming answer area works.
-      $('#question').textContent = 'The live session is not connected yet.';
-      answer.reset();
-      answer.push('Start a session from the home screen once live answers are available.\n- Shortcuts, privacy and window settings already work.');
-      answer.finish();
-    }
+  $('#setup').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      await bridge.session.start({ company: $<HTMLInputElement>('#company').value.trim(), role: $<HTMLInputElement>('#role').value.trim(), recordingReminderAccepted: $<HTMLInputElement>('#reminder').checked });
+    } catch { /* the error is shown through the session state */ }
   });
+  $('#stop').addEventListener('click', () => void bridge.session.stop());
+  $('#pause').addEventListener('click', () => void bridge.session.togglePause());
 
+  bridge.session.onState(renderSession);
+  bridge.session.onEvent(onEvent);
+  bridge.session.onLevels((l: Record<1 | 2, number>) => {
+    for (const ch of [1, 2] as const) $(`#lvl-${ch}`).style.width = `${Math.round((l[ch] ?? 0) * 100)}%`;
+  });
+  bridge.session.onAudioStatus((s: { channel: 1 | 2; state: string; message?: string }) => {
+    if (s.state !== 'error') return;
+    if (s.channel === 2) micWarning = s.message ?? '';
+    banner(s.message ?? '');
+  });
   bridge.auth.onChange((s) => { if (!s.signedIn) void bridge.overlay.close(); });
+  renderSession(await bridge.session.state());
   void refreshPrivacy();
 }
 

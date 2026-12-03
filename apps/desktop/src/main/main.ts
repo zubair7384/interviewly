@@ -1,7 +1,7 @@
 // Interviewly desktop: app lifecycle, windows, deep-link sign-in, IPC, shortcuts, privacy, updates.
 // Security baseline: context isolation, sandboxed renderers, no Node in renderers, navigation and new
 // windows blocked, strict CSP in the HTML, IPC sender checked against our own files.
-import { app, BrowserWindow, desktopCapturer, ipcMain, session, shell, type IpcMainInvokeEvent } from 'electron';
+import { app, BrowserWindow, desktopCapturer, ipcMain, session, shell, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron';
 import { createHash } from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
@@ -11,9 +11,13 @@ import { JsonStore, KeychainStore } from './secure-store';
 import { privacyStatus, selfTest } from './privacy';
 import { applyHotkeys, DEFAULT_HOTKEYS } from './hotkeys';
 import { startUpdater, type UpdateState } from './updater';
-import { IPC, type AuthState, type Hotkeys, type LocalSettings } from '../shared/ipc';
+import { RealtimeClient } from './realtime-client';
+import { SessionController } from './session';
+import { IPC, type AuthState, type Hotkeys, type LocalSettings, type SessionStartRequest } from '../shared/ipc';
 
 const SMOKE = process.argv.includes('--smoke');
+// The smoke run captures from Chromium's fake microphone so it needs no hardware or permission prompt.
+if (SMOKE) { app.commandLine.appendSwitch('use-fake-device-for-media-stream'); app.commandLine.appendSwitch('use-fake-ui-for-media-stream'); }
 const API_URL = process.env.INTERVIEWLY_API_URL ?? 'http://127.0.0.1:3000';
 const WEB_URL = process.env.INTERVIEWLY_WEB_URL ?? 'http://localhost:3001';
 const rendererDir = path.join(__dirname, '..', 'renderer');
@@ -26,6 +30,7 @@ let settingsStore: JsonStore<LocalSettings>;
 let hotkeyStore: JsonStore<Hotkeys>;
 let authState: AuthState = { signedIn: false };
 let updateState: UpdateState = { status: 'idle' };
+let liveSession: SessionController;
 
 // ---------------------------------------------------------------- single instance and deep links
 if (!SMOKE && !app.requestSingleInstanceLock()) app.quit();
@@ -84,7 +89,7 @@ function createOverlay() {
 }
 
 // ---------------------------------------------------------------- IPC
-function trusted(e: IpcMainInvokeEvent) { return (e.senderFrame?.url ?? '').startsWith(rendererPrefix); }
+function trusted(e: IpcMainInvokeEvent | IpcMainEvent) { return (e.senderFrame?.url ?? '').startsWith(rendererPrefix); }
 function handle(channel: string, fn: (e: IpcMainInvokeEvent, ...args: any[]) => unknown) {
   ipcMain.handle(channel, (e, ...args) => { if (!trusted(e)) throw new Error('Untrusted sender'); return fn(e, ...args); });
 }
@@ -126,10 +131,15 @@ function registerIpc() {
   handle(IPC.overlayOpen, () => { createOverlay(); return true; });
   handle(IPC.overlayClose, () => { overlayWin?.close(); return true; });
   handle(IPC.updateState, () => updateState);
+  handle(IPC.sessionStart, async (_e, req: SessionStartRequest) => liveSession.start(req));
+  handle(IPC.sessionStop, async () => liveSession.stop());
+  handle(IPC.sessionPause, () => { liveSession.togglePause(); return liveSession.state; });
+  handle(IPC.sessionState, () => liveSession.state);
 }
 
 function onHotkey(action: string) {
   if (action === 'toggle') { if (!overlayWin) return; if (overlayWin.isVisible()) overlayWin.hide(); else overlayWin.showInactive(); return; }
+  if (action === 'pause') liveSession?.togglePause();
   overlayWin?.webContents.send(IPC.hotkey, action);
 }
 
@@ -146,6 +156,12 @@ app.whenReady().then(async () => {
     apiUrl: API_URL, webUrl: WEB_URL, store: new KeychainStore(),
     openExternal: (url) => shell.openExternal(url),
     device: { fingerprint: deviceFingerprint(), platform: process.platform === 'darwin' ? 'MACOS' : 'WINDOWS', osVersion: os.release(), appVersion: app.getVersion(), label: os.hostname().slice(0, 60) },
+  });
+
+  liveSession = new SessionController({
+    client: new RealtimeClient({ apiUrl: API_URL, getToken: () => auth.accessToken(), clientVersion: app.getVersion(), platform: process.platform === 'darwin' ? 'MACOS' : 'WINDOWS' }),
+    rendererDir, webPreferences, isTrusted: trusted, overlay: () => overlayWin,
+    privacy: () => privacyStatus(overlayWin), log: (m) => console.log(m),
   });
 
   const ses = session.defaultSession;
@@ -174,6 +190,7 @@ async function smoke() {
     const mainOk = await mainWin!.webContents.executeJavaScript('Boolean(window.interviewly && document.querySelector("[data-view]"))');
     const ovOk = await ov.webContents.executeJavaScript('Boolean(window.interviewly && document.getElementById("answer"))');
     const status = privacyStatus(ov);
+    const capture = await smokeCapture();
     const shots = process.env.INTERVIEWLY_SHOT_DIR;
     if (shots) {
       // Design review only: renders each view (ignoring sign-in state) and saves PNGs.
@@ -188,10 +205,37 @@ async function smoke() {
       writeFileSync(path.join(shots, 'overlay.png'), (await ov.webContents.capturePage()).toPNG());
     }
     clearTimeout(timer);
-    const ok = mainOk && ovOk && status.protected === settingsStore.read().hideFromScreenShare;
-    console.log(JSON.stringify({ smoke: ok ? 'pass' : 'fail', electron: process.versions.electron, mainWindow: mainOk, overlay: ovOk, privacy: status, alwaysOnTop: ov.isAlwaysOnTop() }));
+    const ok = mainOk && ovOk && status.protected === settingsStore.read().hideFromScreenShare && capture.micFrames > 0;
+    console.log(JSON.stringify({ smoke: ok ? 'pass' : 'fail', electron: process.versions.electron, mainWindow: mainOk, overlay: ovOk, privacy: status, alwaysOnTop: ov.isAlwaysOnTop(), capture }));
     app.exit(ok ? 0 : 1);
   } catch (e) { fail(String(e)); }
+}
+
+/** Captures Chromium's fake microphone (a beeping tone) for a few seconds and measures frames and CPU. */
+async function smokeCapture() {
+  let micFrames = 0, vadChanges = 0, sentMs = 0;
+  const statuses: unknown[] = [];
+  const onFrame = (e: IpcMainEvent, ch: number, buf: ArrayBuffer) => { if (trusted(e) && ch === 2) { micFrames++; sentMs += buf.byteLength / 32; } };
+  const onVad = () => { vadChanges++; };
+  const onStatus = (_e: unknown, s: unknown) => statuses.push(s);
+  ipcMain.on(IPC.captureFrame, onFrame);
+  ipcMain.on(IPC.captureVad, onVad);
+  ipcMain.on(IPC.captureStatus, onStatus);
+  await liveSession.startCaptureOnly(false);
+  const pid = liveSession.captureWindow()!.webContents.getOSProcessId();
+  await new Promise((r) => setTimeout(r, 1500)); // warm-up
+  const cpu: number[] = [];
+  for (let i = 0; i < 6; i++) {
+    await new Promise((r) => setTimeout(r, 1000));
+    const m = app.getAppMetrics();
+    const total = m.reduce((a, x) => a + x.cpu.percentCPUUsage, 0);
+    const cap = m.find((x) => x.pid === pid)?.cpu.percentCPUUsage ?? 0;
+    cpu.push(Number(total.toFixed(1)), Number(cap.toFixed(1)));
+  }
+  ipcMain.off(IPC.captureFrame, onFrame); ipcMain.off(IPC.captureVad, onVad); ipcMain.off(IPC.captureStatus, onStatus);
+  const totals = cpu.filter((_, i) => i % 2 === 0), caps = cpu.filter((_, i) => i % 2 === 1);
+  const avg = (a: number[]) => Number((a.slice(1).reduce((x, y) => x + y, 0) / (a.length - 1)).toFixed(1));
+  return { micFrames, micAudioSentSeconds: Number((sentMs / 1000).toFixed(1)), vadChanges, statuses, cpuPercentAllProcesses: avg(totals), cpuPercentCaptureRenderer: avg(caps), cores: os.cpus().length };
 }
 
 app.on('will-quit', () => { try { require('electron').globalShortcut.unregisterAll(); } catch { /* app is quitting */ } });

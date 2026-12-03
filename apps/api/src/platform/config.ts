@@ -13,9 +13,23 @@ const EnvSchema = z.object({
   CORS_ORIGINS: z.string().default('http://localhost:3001'),
   DEVICE_LIMIT: z.coerce.number().int().positive().default(2),
   DESKTOP_REDIRECT: z.string().default('interviewly://auth'),
+  /** Public WebSocket base for desktop clients, for example wss://api.example.com. Defaults to this server. */
+  PUBLIC_WS_URL: z.string().optional(),
+  /** Speech providers in failover order. "fake" is offline and only for development and tests. */
+  SPEECH_PROVIDERS: z.string().default('soniox,deepgram'),
+  SONIOX_API_KEY: z.string().default(''),
+  SONIOX_MODEL: z.string().default('stt-rt-v6'),
+  DEEPGRAM_API_KEY: z.string().default(''),
+  DEEPGRAM_MODEL: z.string().default('nova-3'),
+  /** Lines the fake provider "hears", separated by |. */
+  FAKE_SPEECH_SCRIPT: z.string().optional(),
+  /** Switch provider when audio with speech gets no transcript for this long. */
+  SPEECH_STALL_MS: z.coerce.number().int().positive().default(1500),
+  /** How far audio may run ahead of wall-clock time on one connection before it is refused. */
+  REALTIME_AUDIO_AHEAD_MS: z.coerce.number().int().positive().default(5000),
 });
 
-export type AppConfig = z.infer<typeof EnvSchema> & { corsOrigins: string[]; dataKey: Buffer };
+export type AppConfig = z.infer<typeof EnvSchema> & { corsOrigins: string[]; dataKey: Buffer; speechProviders: string[] };
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   const parsed = EnvSchema.safeParse(env);
@@ -24,7 +38,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     throw new Error(`Invalid configuration: ${issues}`);
   }
   const c = parsed.data;
-  return { ...c, corsOrigins: c.CORS_ORIGINS.split(',').map((s) => s.trim()).filter(Boolean), dataKey: Buffer.from(c.DATA_KEY, 'base64') };
+  return { ...c, corsOrigins: c.CORS_ORIGINS.split(',').map((s) => s.trim()).filter(Boolean), dataKey: Buffer.from(c.DATA_KEY, 'base64'), speechProviders: c.SPEECH_PROVIDERS.split(',').map((s) => s.trim()).filter(Boolean) };
 }
 
 export const APP_CONFIG = Symbol('APP_CONFIG');

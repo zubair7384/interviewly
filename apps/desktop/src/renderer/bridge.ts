@@ -1,5 +1,5 @@
 // Types for the preload bridge (window.interviewly).
-import type { AuthState, HotkeyAction, Hotkeys, LocalSettings, PrivacyStatus } from '../shared/ipc';
+import type { AuthState, HotkeyAction, Hotkeys, LocalSettings, PrivacyStatus, SessionStartRequest, SessionStateInfo } from '../shared/ipc';
 
 export type HotkeyResult = { action: HotkeyAction; accelerator: string; ok: boolean; reason?: string };
 export type SelfTest = { ran: false; reason: string } | { ran: true; visibleInCapture: boolean; overlayColourShare: number };
@@ -14,6 +14,16 @@ export interface Bridge {
   hotkeys: { get(): Promise<{ keys: Hotkeys; results: HotkeyResult[] }>; set(k: Hotkeys): Promise<{ keys: Hotkeys; results: HotkeyResult[] }>; onPress(cb: (a: HotkeyAction) => void): Off };
   overlay: { open(): Promise<boolean>; close(): Promise<boolean> };
   updates: { state(): Promise<UpdateState>; onChange(cb: (s: UpdateState) => void): Off };
+  session: {
+    start(req: SessionStartRequest): Promise<SessionStateInfo>;
+    stop(): Promise<SessionStateInfo>;
+    togglePause(): Promise<SessionStateInfo>;
+    state(): Promise<SessionStateInfo>;
+    onEvent(cb: (e: { type: string; seq: number; data: any }) => void): Off;
+    onState(cb: (s: SessionStateInfo) => void): Off;
+    onLevels(cb: (l: Record<1 | 2, number>) => void): Off;
+    onAudioStatus(cb: (s: { channel: 1 | 2; state: string; message?: string }) => void): Off;
+  };
 }
 
 export const bridge = (window as unknown as { interviewly: Bridge }).interviewly;

@@ -83,5 +83,8 @@ export const ErrorCode = {
   NOT_FOUND: 'NOT_FOUND',
   RATE_LIMITED: 'RATE_LIMITED',
   SUSPENDED: 'ACCOUNT_SUSPENDED',
+  SESSION_ENDED: 'SESSION_ENDED',
+  SESSION_LIVE: 'SESSION_LIVE',
 } as const;
 export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];
+export * from './realtime';

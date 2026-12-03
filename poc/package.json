@@ -19,7 +19,7 @@
     "desktop:mac": "open -n node_modules/electron/dist/Electron.app --args \"$PWD/desktop/main.mjs\""
   },
   "dependencies": {
-    "ws": "8.22.2"
+    "ws": "8.23.0"
   },
   "devDependencies": {
     "electron": "45.3.4"
