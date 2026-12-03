@@ -1,4 +1,8 @@
-import { Body, Controller, Delete, Get, HttpCode, Inject, Param, ParseUUIDPipe, Patch, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Inject, Param, ParseUUIDPipe, Patch, Post, UseGuards } from '@nestjs/common';
+import { z } from 'zod';
+import { ErrorCode } from '@interviewly/contracts';
+import { AppError } from '../platform/errors';
+import { newTotpSecret, otpauthUrl, verifyTotp } from '../platform/totp';
 import { SettingsSchema, UpdateMeRequest } from '@interviewly/contracts';
 import { APP_CONFIG, type AppConfig } from '../platform/config';
 import { PrismaService } from '../platform/prisma.service';
@@ -7,6 +11,9 @@ import { notFound, parse } from '../platform/errors';
 import { decrypt, encrypt } from '../platform/crypto';
 import { AuthGuard, CurrentUser, type AuthUser } from '../auth/auth.guard';
 import { AuthService } from '../auth/auth.service';
+
+const MfaCode = z.object({ code: z.string().regex(/^\d{6}$/) }).strict();
+const MfaEnable = z.object({ secret: z.string().regex(/^[A-Z2-7]{32}$/), code: z.string().regex(/^\d{6}$/) }).strict();
 
 @Controller('me')
 @UseGuards(AuthGuard)
@@ -59,6 +66,34 @@ export class UsersController {
     if (d.customInstructions !== undefined) data.customInstructionsEnc = d.customInstructions ? encrypt(d.customInstructions, this.cfg.dataKey) : null;
     const s = await this.db.userSettings.upsert({ where: { userId: u.id }, create: { userId: u.id, ...data }, update: data });
     return this.renderSettings(s);
+  }
+
+  /** Two-factor setup step 1: a new secret for the authenticator app. Nothing is stored until it is confirmed. */
+  @Post('mfa/setup')
+  async mfaSetup(@CurrentUser() u: AuthUser) {
+    const user = await this.db.user.findUniqueOrThrow({ where: { id: u.id } });
+    const secret = newTotpSecret();
+    return { secret, otpauthUrl: otpauthUrl(secret, user.email) };
+  }
+
+  /** Step 2: the user proves the app works by entering a current code. */
+  @Post('mfa/enable') @HttpCode(204)
+  async mfaEnable(@CurrentUser() u: AuthUser, @Body() body: unknown) {
+    const d = parse(MfaEnable, body);
+    if (!verifyTotp(d.secret, d.code)) throw new AppError(422, ErrorCode.MFA_INVALID, 'That code is not right. Check the time on your phone and try again.');
+    await this.db.user.update({ where: { id: u.id }, data: { mfaSecretEnc: new Uint8Array(encrypt(d.secret, this.cfg.dataKey)) } });
+    await this.audit.record('auth.mfa_enabled', { actorId: u.id, targetType: 'user', targetId: u.id });
+  }
+
+  @Post('mfa/disable') @HttpCode(204)
+  async mfaDisable(@CurrentUser() u: AuthUser, @Body() body: unknown) {
+    const { code } = parse(MfaCode, body);
+    const user = await this.db.user.findUniqueOrThrow({ where: { id: u.id } });
+    if (!user.mfaSecretEnc) return;
+    if (user.role !== 'USER') throw new AppError(403, ErrorCode.FORBIDDEN, 'Staff accounts must keep two-factor sign-in on.');
+    if (!verifyTotp(decrypt(user.mfaSecretEnc, this.cfg.dataKey), code)) throw new AppError(422, ErrorCode.MFA_INVALID, 'That code is not right.');
+    await this.db.user.update({ where: { id: u.id }, data: { mfaSecretEnc: null } });
+    await this.audit.record('auth.mfa_disabled', { actorId: u.id, targetType: 'user', targetId: u.id });
   }
 
   @Get('devices')

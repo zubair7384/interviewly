@@ -10,7 +10,7 @@ export async function proxy(req: NextRequest) {
   const refresh = req.cookies.get(REFRESH)?.value;
   const exp = Number(req.cookies.get(EXPIRES)?.value ?? 0);
   const hasAccess = Boolean(req.cookies.get(ACCESS)?.value);
-  const needsAuth = req.nextUrl.pathname.startsWith('/app') || req.nextUrl.pathname.startsWith('/desktop');
+  const needsAuth = ['/app', '/desktop', '/admin'].some((p) => req.nextUrl.pathname.startsWith(p));
 
   if (refresh && (!hasAccess || exp - Date.now() < 60_000)) {
     try {
@@ -45,4 +45,4 @@ function signIn(req: NextRequest) {
   return NextResponse.redirect(url);
 }
 
-export const config = { matcher: ['/app/:path*', '/desktop/:path*', '/signin'] };
+export const config = { matcher: ['/app/:path*', '/desktop/:path*', '/admin/:path*', '/admin', '/signin'] };

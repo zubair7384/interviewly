@@ -8,6 +8,9 @@ import { UsersModule } from './users/users.module';
 import { SessionsModule } from './sessions/sessions.module';
 import { AiModule } from './ai/ai.module';
 import { BillingModule } from './billing/billing.module';
+import { FlagsModule } from './flags/flags.service';
+import { AdminModule } from './admin/admin.module';
+import { ReleasesModule } from './releases/releases.controller';
 
 @Module({
   imports: [
@@ -16,9 +19,12 @@ import { BillingModule } from './billing/billing.module';
     PlatformModule,
     AuthModule,
     UsersModule,
+    FlagsModule,
     BillingModule,
     AiModule,
     SessionsModule,
+    AdminModule,
+    ReleasesModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: ProblemFilter },

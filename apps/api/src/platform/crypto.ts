@@ -29,7 +29,7 @@ export function decrypt(blob: Uint8Array, key: Buffer): string {
 }
 
 // Minimal HS256 JWT. Only HS256 is accepted, which rules out "alg: none" and key-confusion attacks.
-export interface AccessClaims { sub: string; role: string; did?: string; iat: number; exp: number }
+export interface AccessClaims { sub: string; role: string; did?: string; mfa?: boolean; iat: number; exp: number }
 
 export function signJwt(claims: Omit<AccessClaims, 'iat' | 'exp'>, secret: string, ttlSeconds: number, now = Date.now()): string {
   const iat = Math.floor(now / 1000);

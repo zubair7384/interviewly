@@ -79,7 +79,7 @@ describe('API', () => {
       expect(r.statusCode).toBe(200);
     }
     expect(await db.minuteLedger.count({ where: { idempotencyKey: `grant:${paymentId}` } })).toBe(1);
-    expect(await billing.spendable(u.id)).toBe(10 * H); // the trial is granted when the account is first used
+    expect(await billing.spendable(u.id)).toBe(10 * H + 1200); // pack plus the trial granted at email confirmation
     const old = sim.sign({ ...delivery.event, id: 'stale-event' }, new Date(Date.now() - 10 * 60_000));
     expect((await inject('POST', '/v1/billing/webhooks', old.body, undefined, old.headers)).statusCode).toBe(401);
   });
@@ -202,7 +202,7 @@ describe('refunds and chargebacks', () => {
     await deliver(sim.dispute(p.providerPaymentId, new Date())!, new Date());
     expect((await db.user.findUniqueOrThrow({ where: { id: u.id } })).status).toBe('SUSPENDED');
     expect((await db.payment.findUniqueOrThrow({ where: { id: paymentId } })).status).toBe('DISPUTED');
-    expect(await billing.spendable(u.id)).toBe(0);
+    expect(await billing.spendable(u.id)).toBe(1200); // only the trial is left
   });
 });
 

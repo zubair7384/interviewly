@@ -80,7 +80,28 @@ export class BillingService {
   }
 
   // ------------------------------------------------------------ checkout
-  async startCheckout(userId: string, planCode: string, now = new Date()) {
+  /** Checks a coupon for this user and plan and returns the price to charge and any bonus minutes. */
+  async priceWithCoupon(userId: string, plan: Plan, code: string | undefined, now = new Date()) {
+    if (!code) return { amountMinor: plan.priceMinor, coupon: null as null | { id: string; bonusSeconds: number } };
+    const c = await this.db.coupon.findUnique({ where: { code } });
+    const bad = (why: string) => new AppError(422, ErrorCode.VALIDATION, why);
+    if (!c || !c.active || (c.validFrom && c.validFrom > now) || (c.validUntil && c.validUntil < now)) throw bad('This coupon is not valid.');
+    if (c.planCodes.length && !c.planCodes.includes(plan.code)) throw bad('This coupon does not apply to this plan.');
+    const [all, mine] = await Promise.all([
+      this.db.couponRedemption.count({ where: { couponId: c.id } }),
+      this.db.couponRedemption.count({ where: { couponId: c.id, userId } }),
+    ]);
+    if (c.maxRedemptions !== null && all >= c.maxRedemptions) throw bad('This coupon has been used up.');
+    if (mine >= c.perUserLimit) throw bad('You have already used this coupon.');
+    let amountMinor = plan.priceMinor, bonusSeconds = 0;
+    if (c.type === 'PERCENT') amountMinor = Math.round((plan.priceMinor * (100 - c.value)) / 100);
+    else if (c.type === 'FIXED_AMOUNT') amountMinor = plan.priceMinor - c.value;
+    else bonusSeconds = c.value * 60;
+    if (amountMinor < 10_000) throw bad('This coupon cannot bring the price below Rs 100.');
+    return { amountMinor, coupon: { id: c.id, bonusSeconds } };
+  }
+
+  async startCheckout(userId: string, planCode: string, now = new Date(), couponCode?: string) {
     const [user, plan] = await Promise.all([this.db.user.findUniqueOrThrow({ where: { id: userId } }), this.db.plan.findUnique({ where: { code: planCode } })]);
     if (!plan || !plan.active || plan.code === 'trial') throw notFound('Plan');
     if (!user.emailVerifiedAt) throw new AppError(403, ErrorCode.EMAIL_NOT_VERIFIED, 'Confirm your email before buying.');
@@ -93,17 +114,19 @@ export class BillingService {
       const active = await this.db.subscription.findFirst({ where: { userId, status: 'ACTIVE' } });
       if (!active) throw new AppError(409, ErrorCode.VALIDATION, 'Extra hours can be added to a plan. Buy an hour pack instead.');
     }
+    const price = await this.priceWithCoupon(userId, plan, couponCode, now);
     const payment = await this.db.payment.create({ data: {
       userId, planId: plan.id, provider: this.gateway.provider, providerPaymentId: `pending:${crypto.randomUUID()}`,
-      amountMinor: plan.priceMinor, currency: plan.currency, kind: recurring ? 'SUBSCRIPTION' : plan.code === 'extra_1h' ? 'EXTRA_HOURS' : 'HOUR_PACK', status: 'PENDING', raw: {}, createdAt: now,
+      amountMinor: price.amountMinor, currency: plan.currency, kind: recurring ? 'SUBSCRIPTION' : plan.code === 'extra_1h' ? 'EXTRA_HOURS' : 'HOUR_PACK', status: 'PENDING',
+      raw: price.coupon ? { couponId: price.coupon.id, bonusSeconds: price.coupon.bonusSeconds } : {}, createdAt: now,
     } });
     const web = this.cfg.WEB_URL.replace(/\/$/, '');
     const r = await this.gateway.createCheckout({
-      ourRef: payment.id, userId, email: user.email, amountMinor: plan.priceMinor, currency: plan.currency, description: `Interviewly ${plan.name}`,
+      ourRef: payment.id, userId, email: user.email, amountMinor: price.amountMinor, currency: plan.currency, description: `Interviewly ${plan.name}`,
       recurring, interval: recurring ? (plan.interval as 'MONTH' | 'YEAR') : undefined,
       successUrl: `${web}/app/billing?checkout=done&payment=${payment.id}`, cancelUrl: `${web}/app/billing?checkout=canceled`,
     });
-    await this.db.payment.update({ where: { id: payment.id }, data: { raw: { checkoutRef: r.providerRef } } });
+    await this.db.payment.update({ where: { id: payment.id }, data: { raw: { ...(payment.raw as object), checkoutRef: r.providerRef } } });
     return { paymentId: payment.id, checkoutUrl: r.checkoutUrl };
   }
 
@@ -126,6 +149,9 @@ export class BillingService {
     }
     return true;
   }
+
+  /** Re-applies a stored, already-verified webhook (admin replay). */
+  replay(e: GatewayEvent, now = new Date()) { return this.apply(e, now); }
 
   private async apply(e: GatewayEvent, now: Date) {
     // Never trust the body alone: ask the gateway what actually happened.
@@ -188,7 +214,12 @@ export class BillingService {
     } else {
       await tx.minuteLedger.create({ data: { userId: p.userId, deltaSeconds: plan.liveSeconds, reason: p.kind === 'EXTRA_HOURS' ? 'EXTRA_PURCHASE' : 'PACK_PURCHASE', refType: 'payment', refId: p.id, expiresAt: addDays(now, plan.validityDays ?? 365), idempotencyKey: `grant:${p.id}`, createdAt: now } });
     }
-    await this.audit.record('billing.payment_succeeded', { actorId: p.userId, targetType: 'payment', targetId: p.id, meta: { plan: plan.code, amountMinor: p.amountMinor } });
+    const raw = p.raw as { couponId?: string; bonusSeconds?: number };
+    if (raw.couponId) {
+      await tx.couponRedemption.create({ data: { couponId: raw.couponId, userId: p.userId, paymentId: p.id } });
+      if (raw.bonusSeconds) await tx.minuteLedger.create({ data: { userId: p.userId, deltaSeconds: raw.bonusSeconds, reason: 'ADMIN_ADJUSTMENT', refType: 'coupon', refId: raw.couponId, expiresAt: addDays(now, 365), idempotencyKey: `bonus:${p.id}`, createdAt: now } });
+    }
+    await this.audit.record('billing.payment_succeeded', { actorId: p.userId, targetType: 'payment', targetId: p.id, meta: { plan: plan.code, amountMinor: p.amountMinor, coupon: raw.couponId ?? null } });
   }
 
   /** Monthly allowance for month `index` of the subscription period; unused hours roll over `rolloverMonths`. */
@@ -213,11 +244,12 @@ export class BillingService {
     const p = await tx.payment.findUniqueOrThrow({ where: { id: paymentId } });
     if (p.status === status) return;
     await tx.payment.update({ where: { id: p.id }, data: { status } });
-    const grant = await tx.minuteLedger.findUnique({ where: { idempotencyKey: `grant:${p.id}` } });
-    if (grant) {
+    for (const key of [`grant:${p.id}`, `bonus:${p.id}`]) {
+      const grant = await tx.minuteLedger.findUnique({ where: { idempotencyKey: key } });
+      if (!grant) continue;
       const state = await this.ledgerState(p.userId, tx);
       const left = state.buckets.find((b) => b.creditId === grant.id)?.remaining ?? 0;
-      if (left > 0) await tx.minuteLedger.create({ data: { userId: p.userId, deltaSeconds: -left, reason: 'REFUND_REVERSAL', refType: 'payment', refId: grant.id, idempotencyKey: `reversal:${p.id}`, createdAt: now } });
+      if (left > 0) await tx.minuteLedger.create({ data: { userId: p.userId, deltaSeconds: -left, reason: 'REFUND_REVERSAL', refType: 'payment', refId: grant.id, idempotencyKey: `reversal:${key}`, createdAt: now } });
     }
     if (p.subscriptionId) await tx.subscription.update({ where: { id: p.subscriptionId }, data: { status: 'CANCELED', canceledAt: now, cancelAtPeriodEnd: false } });
     if (status === 'DISPUTED') await tx.user.update({ where: { id: p.userId }, data: { status: 'SUSPENDED' } }); // automatic block after a chargeback

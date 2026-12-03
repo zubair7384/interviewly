@@ -49,7 +49,7 @@ export async function api<T = any>(path: string, init: { method?: string; body?:
   return json as T;
 }
 
-export interface Me { id: string; email: string; name: string | null; emailVerified: boolean; role: string }
+export interface Me { id: string; email: string; name: string | null; emailVerified: boolean; role: string; mfaEnabled: boolean }
 
 /** The signed-in user, or null. */
 export async function currentUser(): Promise<Me | null> {

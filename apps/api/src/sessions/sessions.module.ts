@@ -10,6 +10,6 @@ import { SessionsController } from './sessions.controller';
   imports: [AuthModule, AiModule],
   controllers: [SessionsController],
   providers: [SpeechService, TicketStore, SessionRegistry, RealtimeGateway],
-  exports: [SpeechService, SessionRegistry],
+  exports: [SpeechService, SessionRegistry, RealtimeGateway],
 })
 export class SessionsModule {}

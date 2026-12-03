@@ -11,6 +11,7 @@ import { encrypt } from '../platform/crypto';
 import { SpeechService } from '../speech/speech.service';
 import { AnswerService } from '../ai/answer.service';
 import { BillingService } from '../billing/billing.service';
+import { FlagsService } from '../flags/flags.service';
 import { LiveSession, type AnswerChunk, type EndReason } from './live-session';
 import { costUsd } from '../ai/router';
 import type { QuestionType } from './question-detector';
@@ -43,6 +44,7 @@ export class RealtimeGateway implements OnApplicationBootstrap, OnApplicationShu
     private readonly registry: SessionRegistry,
     private readonly answers: AnswerService,
     private readonly billing: BillingService,
+    private readonly flags: FlagsService,
   ) {}
 
   onApplicationBootstrap() {
@@ -86,6 +88,8 @@ export class RealtimeGateway implements OnApplicationBootstrap, OnApplicationShu
   private async *answerStream(sessionId: string, o: { question: string; type: string; recent: { speaker: string; text: string }[]; style?: 'shorter' | 'longer' | 'star'; signal: AbortSignal }): AsyncIterable<AnswerChunk> {
     let ctx = this.contexts.get(sessionId);
     if (!ctx) { ctx = this.answers.context(sessionId); this.contexts.set(sessionId, ctx); ctx.catch(() => this.contexts.delete(sessionId)); }
+    // Admin kill switch for model spend (plan section 14).
+    if (!(await this.flags.get('ai.answers_enabled'))) throw new Error('Suggested answers are switched off by an administrator.');
     const cached = await ctx;
     for await (const c of this.answers.stream({ sessionId, question: o.question, type: o.type as QuestionType, recent: o.recent, style: o.style, signal: o.signal, cached, allowStrong: false })) {
       if (c.type === 'start') {
@@ -126,6 +130,7 @@ export class RealtimeGateway implements OnApplicationBootstrap, OnApplicationShu
       onClosed: () => { this.registry.remove(live); this.contexts.delete(sessionId); },
       log: (m) => this.log.warn(`${sessionId}: ${m}`),
     }, this.cfg.REALTIME_AUDIO_AHEAD_MS);
+    live.autoAnswer = Boolean(await this.flags.get('ai.auto_answer'));
     this.registry.bySession.set(sessionId, live);
     this.registry.byUser.set(userId, live);
     return live;

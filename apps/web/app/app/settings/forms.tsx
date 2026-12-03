@@ -1,5 +1,5 @@
 'use client';
-import { deleteAccount, updateProfile } from '@/app/actions';
+import { deleteAccount, mfaEnable, mfaSetup, updateProfile } from '@/app/actions';
 import { ErrorAlert, Field, Submit, useForm } from '@/components/forms';
 
 export function ProfileForm({ name, email, settings }: { name: string; email: string; settings: { answerStyle: string; customInstructions: string; retentionDays: number } }) {
@@ -45,6 +45,35 @@ export function DeleteAccount() {
         <ErrorAlert state={state} />
         <Submit className="btn btn-danger" pendingText="Deleting…">Delete my account</Submit>
       </form>
+    </section>
+  );
+}
+
+export function TwoFactor({ enabled }: { enabled: boolean }) {
+  const [setup, start] = useForm(mfaSetup);
+  const [state, enable] = useForm(mfaEnable);
+  const secret: string | undefined = setup?.data?.secret ?? state?.data?.secret;
+  return (
+    <section className="panel" aria-labelledby="mfa-h">
+      <div className="panel-head"><h2 className="h3" id="mfa-h">Two-factor sign-in</h2><span className={enabled || state?.ok ? 'tag tag-leaf' : 'tag tag-plain'}>{enabled || state?.ok ? 'On' : 'Off'}</span></div>
+      <div className="panel-body form">
+        {enabled || state?.ok ? <p className="muted">{state?.message ?? 'You enter a code from your authenticator app when you sign in.'}</p> : secret ? (
+          <form className="form" action={enable}>
+            <p>Add this key to an authenticator app (Google Authenticator, Microsoft Authenticator, 1Password), then enter the code it shows.</p>
+            <p className="mfa-secret" aria-label="Setup key">{secret.match(/.{1,4}/g)!.join(' ')}</p>
+            <input type="hidden" name="secret" value={secret} />
+            <label className="field"><span>Code</span><input className="input" name="code" inputMode="numeric" pattern="\d{6}" maxLength={6} autoComplete="one-time-code" required /></label>
+            <ErrorAlert state={state} />
+            <Submit pendingText="Checking…">Turn on</Submit>
+          </form>
+        ) : (
+          <form action={start} className="form">
+            <p className="muted">Protects your account with a code from your phone. Required for staff accounts.</p>
+            <ErrorAlert state={setup} />
+            <Submit className="btn btn-quiet" pendingText="Preparing…">Set up two-factor sign-in</Submit>
+          </form>
+        )}
+      </div>
     </section>
   );
 }

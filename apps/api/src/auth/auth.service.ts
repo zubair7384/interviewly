@@ -7,7 +7,9 @@ import { PrismaService } from '../platform/prisma.service';
 import { AuditService } from '../platform/audit.service';
 import { Mailer } from '../platform/mailer';
 import { AppError } from '../platform/errors';
-import { pkceChallenge, randomToken, safeEqual, sha256, signJwt } from '../platform/crypto';
+import { decrypt, pkceChallenge, randomToken, safeEqual, sha256, signJwt } from '../platform/crypto';
+import { verifyTotp } from '../platform/totp';
+import { FlagsService } from '../flags/flags.service';
 
 const ARGON = { type: argon2.argon2id, memoryCost: 19456, timeCost: 2, parallelism: 1 } as const; // OWASP baseline
 const VERIFY_TTL_MS = 24 * 3600_000;
@@ -24,9 +26,11 @@ export class AuthService {
     private readonly db: PrismaService,
     private readonly audit: AuditService,
     private readonly mailer: Mailer,
+    private readonly flags: FlagsService,
   ) {}
 
   async register(dto: RegisterRequest, ip?: string) {
+    if (!(await this.flags.get('signup.open'))) throw new AppError(403, ErrorCode.FORBIDDEN, 'Sign-ups are paused for the moment. Try again later.');
     const passwordHash = await argon2.hash(dto.password, ARGON);
     let user;
     try {
@@ -48,7 +52,12 @@ export class AuthService {
 
   async verifyEmail(token: string) {
     const row = await this.useEmailToken(token, 'VERIFY_EMAIL');
-    await this.db.user.update({ where: { id: row.userId }, data: { emailVerifiedAt: new Date() } });
+    const now = new Date();
+    await this.db.user.update({ where: { id: row.userId }, data: { emailVerifiedAt: now } });
+    // The 20 free minutes start once the email is confirmed. Same idempotency key as
+    // BillingService.ensureTrial, so the trial can never be granted twice.
+    const trial = await this.db.plan.findUnique({ where: { code: 'trial' } });
+    if (trial) await this.db.minuteLedger.createMany({ data: [{ userId: row.userId, deltaSeconds: trial.liveSeconds, reason: 'TRIAL_GRANT', refType: 'plan', refId: trial.id, expiresAt: new Date(now.getTime() + (trial.validityDays ?? 30) * 86_400_000), idempotencyKey: `trial:${row.userId}`, createdAt: now }], skipDuplicates: true });
   }
 
   async login(dto: LoginRequest, ip?: string): Promise<TokenPair> {
@@ -59,9 +68,18 @@ export class AuthService {
       throw new AppError(401, ErrorCode.INVALID_CREDENTIALS, "That email and password don't match. Try again, or reset your password.");
     }
     if (user.status === 'SUSPENDED') throw new AppError(403, ErrorCode.SUSPENDED, 'This account is suspended. Contact support.');
+    let mfa = false;
+    if (user.mfaSecretEnc) {
+      if (!dto.mfaCode) throw new AppError(401, ErrorCode.MFA_REQUIRED, 'Enter the 6-digit code from your authenticator app.');
+      if (!verifyTotp(decrypt(user.mfaSecretEnc, this.cfg.dataKey), dto.mfaCode)) {
+        await this.audit.record('auth.mfa_failed', { targetType: 'user', targetId: user.id, ip });
+        throw new AppError(401, ErrorCode.MFA_INVALID, 'That code is not right. Codes change every 30 seconds.');
+      }
+      mfa = true;
+    }
     if (argon2.needsRehash(user.passwordHash!, ARGON)) await this.db.user.update({ where: { id: user.id }, data: { passwordHash: await argon2.hash(dto.password, ARGON) } });
-    await this.audit.record('auth.login', { actorId: user.id, targetType: 'user', targetId: user.id, ip });
-    return this.issueTokens(user.id, user.role);
+    await this.audit.record('auth.login', { actorId: user.id, targetType: 'user', targetId: user.id, ip, meta: { mfa } });
+    return this.issueTokens(user.id, user.role, { mfa });
   }
 
   /** Rotates a refresh token. Reusing an already-rotated token revokes the whole family (theft signal). */
@@ -77,7 +95,7 @@ export class AuthService {
     // Mark this token used; only the request that wins the update may issue a new one.
     const won = await this.db.refreshToken.updateMany({ where: { id: row.id, revokedAt: null }, data: { revokedAt: new Date() } });
     if (won.count === 0) throw new AppError(401, ErrorCode.TOKEN_REUSED, 'For your security, you were signed out. Sign in again.');
-    return this.issueTokens(row.userId, row.user.role, { deviceId: row.deviceId ?? undefined, familyId: row.familyId, rotatedFrom: row.id });
+    return this.issueTokens(row.userId, row.user.role, { deviceId: row.deviceId ?? undefined, familyId: row.familyId, rotatedFrom: row.id, mfa: row.mfa });
   }
 
   async logout(token: string) {
@@ -133,15 +151,15 @@ export class AuthService {
     return this.issueTokens(row.userId, row.user.role, { deviceId: row.deviceId });
   }
 
-  private async issueTokens(userId: string, role: string, opts: { deviceId?: string; familyId?: string; rotatedFrom?: string } = {}): Promise<TokenPair> {
+  private async issueTokens(userId: string, role: string, opts: { deviceId?: string; familyId?: string; rotatedFrom?: string; mfa?: boolean } = {}): Promise<TokenPair> {
     const refreshToken = randomToken(48);
     await this.db.refreshToken.create({
       data: {
         userId, deviceId: opts.deviceId, tokenHash: sha256(refreshToken), familyId: opts.familyId ?? crypto.randomUUID(),
-        rotatedFrom: opts.rotatedFrom, expiresAt: new Date(Date.now() + this.cfg.REFRESH_TOKEN_TTL_DAYS * 86_400_000),
+        rotatedFrom: opts.rotatedFrom, mfa: Boolean(opts.mfa), expiresAt: new Date(Date.now() + this.cfg.REFRESH_TOKEN_TTL_DAYS * 86_400_000),
       },
     });
-    const accessToken = signJwt({ sub: userId, role, ...(opts.deviceId ? { did: opts.deviceId } : {}) }, this.cfg.JWT_SECRET, this.cfg.ACCESS_TOKEN_TTL_SECONDS);
+    const accessToken = signJwt({ sub: userId, role, ...(opts.deviceId ? { did: opts.deviceId } : {}), ...(opts.mfa ? { mfa: true } : {}) }, this.cfg.JWT_SECRET, this.cfg.ACCESS_TOKEN_TTL_SECONDS);
     return { accessToken, refreshToken, expiresIn: this.cfg.ACCESS_TOKEN_TTL_SECONDS };
   }
 
@@ -163,7 +181,7 @@ export class AuthService {
     return row;
   }
 
-  publicUser(u: { id: string; email: string; name: string | null; role: string; country: string | null; locale: string; emailVerifiedAt: Date | null; createdAt: Date }) {
-    return { id: u.id, email: u.email, name: u.name, role: u.role, country: u.country, locale: u.locale, emailVerified: Boolean(u.emailVerifiedAt), createdAt: u.createdAt };
+  publicUser(u: { id: string; email: string; name: string | null; role: string; country: string | null; locale: string; emailVerifiedAt: Date | null; createdAt: Date; mfaSecretEnc?: Uint8Array | null }) {
+    return { id: u.id, email: u.email, name: u.name, role: u.role, country: u.country, locale: u.locale, emailVerified: Boolean(u.emailVerifiedAt), mfaEnabled: Boolean(u.mfaSecretEnc), createdAt: u.createdAt };
   }
 }

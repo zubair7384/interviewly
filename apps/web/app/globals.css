@@ -264,3 +264,15 @@ button:disabled { opacity: .6; cursor: default; }
 .plan-card .price { font-size: 14px; color: var(--ink-3); }
 .plan-card .price .num { font-size: 22px; color: var(--ink); }
 .figures { margin-bottom: 4px; }
+.mfa-secret { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 18px; letter-spacing: 0.08em; background: var(--paper); border: 1px dashed var(--line-strong); border-radius: var(--r-input); padding: 10px 12px; word-break: break-all; }
+.search-row { display: flex; gap: 8px; align-items: center; max-width: 720px; }
+.search-row .input { flex: 1; }
+.search-row select.input { flex: 0 0 160px; }
+.action-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; padding: 16px 20px 20px; }
+.admin-form { display: flex; flex-direction: column; gap: 8px; border: 1px solid var(--line-soft); border-radius: var(--r-panel); padding: 12px; min-width: 220px; }
+.doc-list .admin-form { border: 0; padding: 0; }
+.admin-form .reason span { font-size: 12px; }
+.admin-form .input { height: 36px; }
+.admin-transcript { margin-top: 8px; padding: 10px 12px; background: var(--paper); border-radius: 6px; font-size: 14px; max-height: 320px; overflow: auto; }
+.admin-transcript ol { padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+.admin .side .tag { margin-left: 8px; }

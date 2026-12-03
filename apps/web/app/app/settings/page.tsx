@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { api, currentUser } from '@/lib/api';
 import { when } from '@/lib/format';
 import { revokeDevice } from '@/app/actions';
-import { DeleteAccount, ProfileForm } from './forms';
+import { DeleteAccount, ProfileForm, TwoFactor } from './forms';
 
 export const metadata: Metadata = { title: 'Settings' };
 
@@ -30,6 +30,7 @@ export default async function SettingsPage() {
             </ul>
           ) : <p className="panel-body muted">No computers yet. Sign in from the desktop app to add one.</p>}
         </section>
+        <TwoFactor enabled={Boolean(user?.mfaEnabled)} />
         <DeleteAccount />
       </div>
     </>

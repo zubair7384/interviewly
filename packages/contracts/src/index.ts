@@ -86,6 +86,8 @@ export const ErrorCode = {
   SESSION_ENDED: 'SESSION_ENDED',
   SESSION_LIVE: 'SESSION_LIVE',
   NO_HOURS: 'NO_HOURS',
+  MFA_REQUIRED: 'MFA_REQUIRED',
+  MFA_INVALID: 'MFA_INVALID',
 } as const;
 export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];
 export * from './realtime';

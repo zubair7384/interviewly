@@ -6,7 +6,7 @@ import { PrismaService } from '../platform/prisma.service';
 import { verifyJwt } from '../platform/crypto';
 import { AppError } from '../platform/errors';
 
-export interface AuthUser { id: string; role: 'USER' | 'SUPPORT' | 'ADMIN'; deviceId?: string }
+export interface AuthUser { id: string; role: 'USER' | 'SUPPORT' | 'ADMIN'; deviceId?: string; mfa?: boolean }
 
 export const ROLES = 'roles';
 /** Restrict a route to these roles (in addition to being signed in). */
@@ -38,7 +38,9 @@ export class AuthGuard implements CanActivate {
     }
     const roles = this.reflector.getAllAndOverride<AuthUser['role'][] | undefined>(ROLES, [ctx.getHandler(), ctx.getClass()]);
     if (roles?.length && !roles.includes(user.role)) throw new AppError(403, ErrorCode.FORBIDDEN, 'You do not have access to this.');
-    req.user = { id: user.id, role: user.role, deviceId: claims.did } satisfies AuthUser;
+    // Staff areas need a token from a two-factor sign-in (plan section 13).
+    if (roles?.some((r) => r !== 'USER') && !claims.mfa) throw new AppError(403, ErrorCode.MFA_REQUIRED, 'Sign in with two-factor authentication to use the admin area.');
+    req.user = { id: user.id, role: user.role, deviceId: claims.did, mfa: Boolean(claims.mfa) } satisfies AuthUser;
     return true;
   }
 }

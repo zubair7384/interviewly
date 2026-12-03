@@ -9,7 +9,7 @@ import { BillingService, PAYMENT_GATEWAY } from './billing.service';
 import type { PaymentGateway } from './gateways/types';
 import { SimulatedGateway } from './gateways/simulated';
 
-const Checkout = z.object({ planCode: z.string().min(1).max(40) }).strict();
+const Checkout = z.object({ planCode: z.string().min(1).max(40), couponCode: z.string().trim().max(40).optional() }).strict();
 const Refund = z.object({ paymentId: z.string().uuid() }).strict();
 
 @Controller()
@@ -23,7 +23,7 @@ export class BillingController {
   summary(@CurrentUser() u: AuthUser) { return this.billing.summary(u.id); }
 
   @Post('billing/checkout') @UseGuards(AuthGuard)
-  checkout(@CurrentUser() u: AuthUser, @Body() body: unknown) { return this.billing.startCheckout(u.id, parse(Checkout, body).planCode); }
+  checkout(@CurrentUser() u: AuthUser, @Body() body: unknown) { const d = parse(Checkout, body); return this.billing.startCheckout(u.id, d.planCode, new Date(), d.couponCode || undefined); }
 
   @Post('billing/cancel') @HttpCode(200) @UseGuards(AuthGuard)
   cancel(@CurrentUser() u: AuthUser) { return this.billing.cancel(u.id); }

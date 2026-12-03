@@ -6,7 +6,7 @@ import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { api, ApiError, clearTokens, COOKIE, saveTokens, type TokenPair } from '@/lib/api';
 
-export type FormState = { ok?: boolean; error?: string; fields?: Record<string, string>; message?: string; redirectTo?: string } | null;
+export type FormState = { ok?: boolean; error?: string; code?: string; fields?: Record<string, string>; message?: string; redirectTo?: string; data?: any } | null;
 
 const POLICY_VERSION = '2026-12';
 const str = (f: FormData, k: string) => String(f.get(k) ?? '').trim();
@@ -16,7 +16,7 @@ const safeNext = (n: string) => (n.startsWith('/') && !n.startsWith('//') && !n.
 function fail(e: unknown): FormState {
   if (e instanceof ApiError) {
     const fields = Object.fromEntries(e.fields.map((x) => [x.path, x.message]));
-    return { error: e.message, fields };
+    return { error: e.message, code: e.code, fields };
   }
   console.error(e);
   return { error: 'Interviewly is not reachable right now. Try again in a minute.' };
@@ -33,7 +33,7 @@ export async function signUp(_: FormState, f: FormData): Promise<FormState> {
 export async function signIn(_: FormState, f: FormData): Promise<FormState> {
   let tokens: TokenPair;
   try {
-    tokens = await api<TokenPair>('/v1/auth/login', { auth: false, body: { email: str(f, 'email'), password: String(f.get('password') ?? '') } });
+    tokens = await api<TokenPair>('/v1/auth/login', { auth: false, body: { email: str(f, 'email'), password: String(f.get('password') ?? ''), mfaCode: str(f, 'mfaCode') || undefined } });
   } catch (e) { return fail(e); }
   await saveTokens(tokens);
   redirect(safeNext(str(f, 'next')));
@@ -130,4 +130,16 @@ export async function cancelPlan(_: FormState): Promise<FormState> {
 
 export async function requestRefund(_: FormState, f: FormData): Promise<FormState> {
   try { await api('/v1/billing/refund', { body: { paymentId: str(f, 'paymentId') } }); revalidatePath('/app/billing'); return { ok: true, message: 'Refund requested. It usually completes within a few minutes.' }; } catch (e) { return fail(e); }
+}
+
+export async function mfaSetup(_: FormState): Promise<FormState> {
+  try { return { ok: true, data: await api<{ secret: string; otpauthUrl: string }>('/v1/me/mfa/setup', { body: {} }) }; } catch (e) { return fail(e); }
+}
+
+export async function mfaEnable(_: FormState, f: FormData): Promise<FormState> {
+  try {
+    await api('/v1/me/mfa/enable', { body: { secret: str(f, 'secret'), code: str(f, 'code') } });
+    revalidatePath('/app/settings');
+    return { ok: true, message: 'Two-factor sign-in is on. Next time you sign in, enter a code from the app.' };
+  } catch (e) { return { ...fail(e), data: { secret: str(f, 'secret') } }; }
 }
