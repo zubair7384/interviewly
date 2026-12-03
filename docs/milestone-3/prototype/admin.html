@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin</title>
+<link rel="stylesheet" href="assets/styles.css">
+<style>
+.charts{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:20px;margin:20px 0}
+.chart{padding:18px 20px}
+.chart svg{width:100%;height:auto;margin-top:12px}
+.legend{display:flex;gap:16px;font-size:13px;color:var(--ink-3);margin-top:4px}
+.legend i{display:inline-block;width:10px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
+.provider{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:12px;align-items:center;padding:12px 0;border-top:1px solid var(--line-soft);font-size:14.5px}
+.provider:first-of-type{border-top:0}
+@media(max-width:900px){.charts{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="mark" viewBox="0 0 24 24"><g fill="#fff"><rect x="5.5" y="5.5" width="13" height="13"/><rect x="5.5" y="5.5" width="13" height="13" transform="rotate(45 12 12)"/></g><rect x="9.6" y="9.6" width="4.8" height="4.8" fill="#F3B62D"/></symbol>
+<symbol id="eyeoff" viewBox="0 0 24 24"><path d="M3 3l18 18"/><path d="M10.6 5.1A10.5 10.5 0 0 1 12 5c5 0 8.5 4.5 9.5 7a13 13 0 0 1-2.7 3.9M6.4 6.4C4.4 7.8 3 9.9 2.5 12c1 2.5 4.5 7 9.5 7a9.7 9.7 0 0 0 5.3-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></symbol>
+<symbol id="home" viewBox="0 0 24 24"><path d="M4 11l8-6 8 6v8a1 1 0 0 1-1 1h-4v-5H9v5H5a1 1 0 0 1-1-1z"/></symbol>
+<symbol id="mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+<symbol id="speaker" viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></symbol>
+<symbol id="doc" viewBox="0 0 24 24"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></symbol>
+<symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+<symbol id="card" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/></symbol>
+<symbol id="gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></symbol>
+<symbol id="play" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l6-3.5z"/></symbol>
+<symbol id="check" viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></symbol>
+<symbol id="lattice" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10"/><rect x="7" y="7" width="10" height="10" transform="rotate(45 12 12)"/></symbol>
+<symbol id="alert" viewBox="0 0 24 24"><path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17h.01"/></symbol>
+<symbol id="upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></symbol>
+<symbol id="search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></symbol>
+<symbol id="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+<symbol id="users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/></symbol>
+<symbol id="chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol>
+<symbol id="route" viewBox="0 0 24 24"><circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h7a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h7"/></symbol>
+<symbol id="flag" viewBox="0 0 24 24"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></symbol>
+<symbol id="download" viewBox="0 0 24 24"><path d="M12 4v12M7 11l5 5 5-5M4 20h16"/></symbol>
+<symbol id="google" viewBox="0 0 24 24"><path d="M21 12.2c0-.7-.1-1.3-.2-1.9H12v3.6h5.1a4.4 4.4 0 0 1-1.9 2.9v2.4h3.1c1.8-1.7 2.7-4.1 2.7-7z" fill="#4285F4" stroke="none"/><path d="M12 21.5c2.6 0 4.7-.9 6.3-2.3l-3.1-2.4c-.9.6-2 .9-3.2.9-2.5 0-4.6-1.7-5.3-3.9H3.5v2.5A9.5 9.5 0 0 0 12 21.5z" fill="#34A853" stroke="none"/><path d="M6.7 13.8a5.7 5.7 0 0 1 0-3.6V7.7H3.5a9.5 9.5 0 0 0 0 8.6z" fill="#FBBC05" stroke="none"/><path d="M12 6.3c1.4 0 2.6.5 3.6 1.4l2.7-2.7A9.5 9.5 0 0 0 3.5 7.7l3.2 2.5C7.4 8 9.5 6.3 12 6.3z" fill="#EA4335" stroke="none"/></symbol>
+</defs></svg>
+<div class="app"><aside class="side"><a class="brand" href="index.html"><span class="mark"><svg aria-hidden="true"><use href="#mark"/></svg></span>Interviewly</a><a class="nav" href="admin.html" aria-current=page><svg class="i" aria-hidden="true"><use href="#chart"/></svg><span class="label">Overview</span></a><a class="nav" href="#u"><svg class="i" aria-hidden="true"><use href="#users"/></svg><span class="label">Users</span></a><a class="nav" href="#p"><svg class="i" aria-hidden="true"><use href="#card"/></svg><span class="label">Payments</span></a><a class="nav" href="#r"><svg class="i" aria-hidden="true"><use href="#route"/></svg><span class="label">AI routing</span></a><a class="nav" href="#f"><svg class="i" aria-hidden="true"><use href="#flag"/></svg><span class="label">Feature flags</span></a><a class="nav" href="#a"><svg class="i" aria-hidden="true"><use href="#doc"/></svg><span class="label">Audit log</span></a><div class="spacer"></div></aside><main class="main">
+<div class="page-head"><div><h1 class="title">Overview</h1><p>Today, updated a minute ago. Transcripts are hidden; opening one needs a reason and is logged.</p></div><div class="seg"><span>Today</span><span class="on">30 days</span><span>Year</span></div></div>
+<div class="figures">
+<div><small>Monthly revenue</small><div class="num">Rs 2.31M</div><small style="color:var(--leaf)">Up 12% on November</small></div>
+<div><small>Paying subscribers</small><div class="num">412</div><small>38 trials converting this week</small></div>
+<div><small>Live sessions now</small><div class="num">9</div><small>of a 50-stream speech limit</small></div>
+<div><small>Answer speed</small><div class="num">1.38 s</div><small>median; 95th percentile 2.6 s</small></div>
+</div>
+<div class="charts">
+<section class="panel chart"><h2 class="h3">AI and speech cost per interview hour</h2><p class="legend"><span><i style="background:var(--indigo)"></i>Daily average</span><span><i style="background:var(--madder)"></i>Target</span></p><svg viewBox="0 0 560 180" role="img" aria-label="AI and speech cost per interview hour, last 14 days, falling from Rs 86 to Rs 77, below the Rs 85 target since day 5"><line x1="28" x2="532" y1="152.0" y2="152.0" stroke="#E9EBF2"/><text x="22" y="156.0" font-size="11" fill="#6B7190" text-anchor="end">70</text><line x1="28" x2="532" y1="121.0" y2="121.0" stroke="#E9EBF2"/><text x="22" y="125.0" font-size="11" fill="#6B7190" text-anchor="end">75</text><line x1="28" x2="532" y1="90.0" y2="90.0" stroke="#E9EBF2"/><text x="22" y="94.0" font-size="11" fill="#6B7190" text-anchor="end">80</text><line x1="28" x2="532" y1="59.0" y2="59.0" stroke="#E9EBF2"/><text x="22" y="63.0" font-size="11" fill="#6B7190" text-anchor="end">85</text><line x1="28" x2="532" y1="28.0" y2="28.0" stroke="#E9EBF2"/><text x="22" y="32.0" font-size="11" fill="#6B7190" text-anchor="end">90</text><line x1="28" x2="532" y1="59.0" y2="59.0" stroke="#B23A2E" stroke-dasharray="4 4"/><text x="532" y="53.0" font-size="11" fill="#B23A2E" text-anchor="end">Target Rs 85</text><polyline points="28.0,52.8 66.8,65.2 105.5,59.0 144.3,71.4 183.1,77.6 221.8,65.2 260.6,83.8 299.4,90.0 338.2,77.6 376.9,96.2 415.7,90.0 454.5,102.4 493.2,96.2 532.0,108.6" fill="none" stroke="#2E3FA3" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/><circle cx="532.0" cy="108.6" r="4" fill="#2E3FA3"/><text x="524.0" y="126.6" font-size="12" font-weight="700" fill="#151C3F" text-anchor="end">Rs 77</text><text x="28" y="174" font-size="11" fill="#6B7190">20 Nov</text><text x="532" y="174" font-size="11" fill="#6B7190" text-anchor="end">3 Dec</text></svg></section>
+<section class="panel chart"><h2 class="h3">Providers</h2><p class="small muted">Last hour</p><div style="margin-top:10px">
+<div class="provider"><span><b>Soniox</b> <span class="muted small">speech</span></span><span class="small muted">2.1% errors</span><span class="tag tag-leaf">Healthy</span></div>
+<div class="provider"><span><b>Deepgram</b> <span class="muted small">speech fallback</span></span><span class="small muted">idle</span><span class="tag tag-plain">Standby</span></div>
+<div class="provider"><span><b>Fast model</b> <span class="muted small">answers</span></span><span class="small muted">0.52 s first token</span><span class="tag tag-leaf">Healthy</span></div>
+<div class="provider"><span><b>Strong model</b> <span class="muted small">coding, design</span></span><span class="small muted">1.9 s first token</span><span class="tag tag-marigold">Slow</span></div>
+</div></section></div>
+<section class="panel"><div class="panel-head"><h2 class="h3">Users to review</h2><a class="small" href="#">All users</a></div><div class="table-wrap"><table><thead><tr><th>User</th><th>Plan</th><th>Used this month</th><th>Cost to serve</th><th>Flags</th><th></th></tr></thead><tbody><tr><td class="strong">Sara Ahmed</td><td>Pro</td><td>8 h 20 m</td><td>Rs 640</td><td></td><td class="right"><button class="btn btn-text btn-sm">Open</button></td></tr><tr><td class="strong">Bilal Qureshi</td><td>Premium</td><td>27 h 10 m</td><td>Rs 3,830</td><td><span class="tag tag-marigold">Near cap</span></td><td class="right"><button class="btn btn-text btn-sm">Open</button></td></tr><tr><td class="strong">Ayesha Malik</td><td>Basic</td><td>1 h 05 m</td><td>Rs 80</td><td></td><td class="right"><button class="btn btn-text btn-sm">Open</button></td></tr><tr><td class="strong">Usman Tariq</td><td>Pro</td><td>14 h 50 m</td><td>Rs 1,170</td><td><span class="tag tag-madder">2 devices, 1 hour apart</span></td><td class="right"><button class="btn btn-text btn-sm">Open</button></td></tr><tr><td class="strong">Hira Javed</td><td>Hour pack</td><td>2 h 30 m</td><td>Rs 200</td><td></td><td class="right"><button class="btn btn-text btn-sm">Open</button></td></tr></tbody></table></div></section></main></div>
+
+</body>
+</html>

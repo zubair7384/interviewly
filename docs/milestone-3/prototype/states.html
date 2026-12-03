@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>States</title>
+<link rel="stylesheet" href="assets/styles.css">
+<style>
+.board{max-width:1240px;margin:0 auto;padding:40px 24px 72px;display:flex;flex-direction:column;gap:20px}
+.win{border:1px solid #CBD0DE;border-radius:10px;overflow:hidden;background:var(--paper);box-shadow:0 24px 56px rgba(21,28,63,.14)}
+.titlebar{height:36px;display:flex;align-items:center;padding:0 0 0 14px;background:var(--surface);border-bottom:1px solid var(--line);font-size:13px;color:var(--ink-3);font-weight:700}
+.winctl{margin-left:auto;display:flex}.winctl span{width:46px;height:36px;display:grid;place-items:center;color:var(--ink-3)}
+.win .app{min-height:0}.win .side{position:static;height:auto}
+.setup{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:20px}
+.level{display:grid;grid-template-columns:120px minmax(0,1fr) 48px;align-items:center;gap:12px;font-weight:700;font-size:14.5px}
+.level .who{display:flex;gap:8px;align-items:center}
+.lv{display:grid;grid-template-columns:repeat(12,1fr);gap:3px}.lv i{height:10px;border-radius:2px;background:var(--line-soft)}.lv i.on{background:var(--indigo)}
+.ok{color:var(--leaf);font-size:13px;text-align:right}
+.shield{display:flex;gap:12px;align-items:flex-start;padding:14px;border-radius:8px;background:var(--leaf-wash)}
+.shield .i{color:var(--leaf);margin-top:2px}
+.states{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;padding:24px;background:#1C2130 var(--jaali);border-radius:14px}
+.states .overlay{width:100%}
+.cap{color:#A9AFCB;font-size:13px;margin-top:10px}
+.board-h{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}
+@media(max-width:900px){.setup,.states{grid-template-columns:1fr}.board{padding:24px 12px 48px}}
+
+.st-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.st{display:flex;flex-direction:column;gap:10px}
+.st figcaption{display:flex;flex-direction:column}
+.states .st figcaption b{color:#E4E7F0}.states .st figcaption .muted{color:#A9AFCB}
+.states{grid-template-columns:repeat(2,minmax(0,1fr))}
+.empty{padding:36px 28px;display:flex;flex-direction:column;align-items:flex-start;gap:10px}
+.empty p{color:var(--ink-3);max-width:30em}
+.empty-ic{width:44px;height:44px;border-radius:10px;background:var(--indigo-wash);color:var(--indigo);display:grid;place-items:center;margin-bottom:6px}
+.skel{height:12px;border-radius:6px;background:linear-gradient(90deg,var(--line-soft),#F3F4F8,var(--line-soft));background-size:200% 100%;animation:sk 1.4s linear infinite;margin:12px 0}
+@keyframes sk{to{background-position:-200% 0}}
+.spinner{width:18px;height:18px;border-radius:50%;border:2.5px solid var(--indigo-wash);border-top-color:var(--indigo);animation:spin .8s linear infinite;flex:none}
+.spinner.sm{width:14px;height:14px;border-width:2px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.steps-list{list-style:none;margin-top:14px;display:flex;flex-direction:column;gap:10px;font-size:14.5px}
+.steps-list li{display:flex;gap:10px;align-items:center}.steps-list .ok{color:var(--ink-2)}.steps-list .ok .i{color:var(--leaf)}.steps-list .run{color:var(--ink);font-weight:700}
+.err-h{display:flex;gap:14px;align-items:flex-start}.err-h p{color:var(--ink-2);margin-top:4px;font-size:14.5px}
+.err-ic{width:40px;height:40px;border-radius:10px;background:var(--madder-wash);color:var(--madder);display:grid;place-items:center;flex:none}
+.err-ic.warn{background:var(--marigold-wash);color:#7A5600}
+@media(max-width:900px){.st-grid,.states{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="mark" viewBox="0 0 24 24"><g fill="#fff"><rect x="5.5" y="5.5" width="13" height="13"/><rect x="5.5" y="5.5" width="13" height="13" transform="rotate(45 12 12)"/></g><rect x="9.6" y="9.6" width="4.8" height="4.8" fill="#F3B62D"/></symbol>
+<symbol id="eyeoff" viewBox="0 0 24 24"><path d="M3 3l18 18"/><path d="M10.6 5.1A10.5 10.5 0 0 1 12 5c5 0 8.5 4.5 9.5 7a13 13 0 0 1-2.7 3.9M6.4 6.4C4.4 7.8 3 9.9 2.5 12c1 2.5 4.5 7 9.5 7a9.7 9.7 0 0 0 5.3-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></symbol>
+<symbol id="home" viewBox="0 0 24 24"><path d="M4 11l8-6 8 6v8a1 1 0 0 1-1 1h-4v-5H9v5H5a1 1 0 0 1-1-1z"/></symbol>
+<symbol id="mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+<symbol id="speaker" viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></symbol>
+<symbol id="doc" viewBox="0 0 24 24"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></symbol>
+<symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+<symbol id="card" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/></symbol>
+<symbol id="gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></symbol>
+<symbol id="play" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l6-3.5z"/></symbol>
+<symbol id="check" viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></symbol>
+<symbol id="lattice" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10"/><rect x="7" y="7" width="10" height="10" transform="rotate(45 12 12)"/></symbol>
+<symbol id="alert" viewBox="0 0 24 24"><path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17h.01"/></symbol>
+<symbol id="upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></symbol>
+<symbol id="search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></symbol>
+<symbol id="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+<symbol id="users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/></symbol>
+<symbol id="chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol>
+<symbol id="route" viewBox="0 0 24 24"><circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h7a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h7"/></symbol>
+<symbol id="flag" viewBox="0 0 24 24"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></symbol>
+<symbol id="download" viewBox="0 0 24 24"><path d="M12 4v12M7 11l5 5 5-5M4 20h16"/></symbol>
+<symbol id="google" viewBox="0 0 24 24"><path d="M21 12.2c0-.7-.1-1.3-.2-1.9H12v3.6h5.1a4.4 4.4 0 0 1-1.9 2.9v2.4h3.1c1.8-1.7 2.7-4.1 2.7-7z" fill="#4285F4" stroke="none"/><path d="M12 21.5c2.6 0 4.7-.9 6.3-2.3l-3.1-2.4c-.9.6-2 .9-3.2.9-2.5 0-4.6-1.7-5.3-3.9H3.5v2.5A9.5 9.5 0 0 0 12 21.5z" fill="#34A853" stroke="none"/><path d="M6.7 13.8a5.7 5.7 0 0 1 0-3.6V7.7H3.5a9.5 9.5 0 0 0 0 8.6z" fill="#FBBC05" stroke="none"/><path d="M12 6.3c1.4 0 2.6.5 3.6 1.4l2.7-2.7A9.5 9.5 0 0 0 3.5 7.7l3.2 2.5C7.4 8 9.5 6.3 12 6.3z" fill="#EA4335" stroke="none"/></symbol>
+</defs></svg>
+<main class="board">
+<div class="board-h"><div><a class="brand" href="index.html"><span class="mark"><svg aria-hidden="true"><use href="#mark"/></svg></span>Interviewly</a><h1 class="display-l" style="margin-top:20px">Empty, loading and error states</h1><p class="muted" style="margin-top:6px;max-width:44em">Every error says what happened and what to do next, in the product's voice. Empty screens invite the next action.</p></div><a href="index.html">All mockups</a></div>
+<h2 class="title" style="margin-top:12px">Empty</h2>
+<div class="st-grid"><figure class="st"><figcaption><b>History, first use</b><span class="muted small">Before any session</span></figcaption><section class="panel empty"><span class="empty-ic"><svg class="i" aria-hidden="true"><use href="#clock"/></svg></span><h3 class="h3">No sessions yet</h3><p>Your first mock interview takes about 20 minutes and ends with a score and feedback.</p><a class="btn btn-primary" href="mock.html">Start a mock interview</a></section></figure><figure class="st"><figcaption><b>Resumes, first use</b><span class="muted small">Before upload</span></figcaption><section class="panel empty"><span class="empty-ic"><svg class="i" aria-hidden="true"><use href="#doc"/></svg></span><h3 class="h3">Add your resume</h3><p>Answers are built from your own experience. PDF or Word, up to 5 MB.</p><button class="btn btn-primary"><svg class="i" aria-hidden="true"><use href="#upload"/></svg>Upload resume</button></section></figure></div>
+<h2 class="title" style="margin-top:12px">Loading</h2>
+<div class="st-grid"><figure class="st"><figcaption><b>Report being written</b><span class="muted small">After a session ends</span></figcaption><section class="panel panel-body" aria-busy="true"><div class="row gap-12" style="margin-bottom:18px"><span class="spinner" aria-hidden="true"></span><b>Writing your report</b><span class="muted small">usually under a minute</span></div><div class="skel" style="width:40%"></div><div class="skel" style="width:90%"></div><div class="skel" style="width:75%"></div><div class="skel" style="width:82%"></div></section></figure><figure class="st"><figcaption><b>Resume being read</b><span class="muted small">Progress in steps</span></figcaption><section class="panel panel-body" aria-busy="true"><b>Reading your resume</b><ol class="steps-list"><li class="ok"><svg class="i i-sm" aria-hidden="true"><use href="#check"/></svg>Text extracted from 2 pages</li><li class="ok"><svg class="i i-sm" aria-hidden="true"><use href="#check"/></svg>Experience and skills found</li><li class="run"><span class="spinner sm" aria-hidden="true"></span>Finding stories worth telling</li></ol></section></figure></div>
+<h2 class="title" style="margin-top:12px">Errors</h2>
+<div class="st-grid"><figure class="st"><figcaption><b>System audio blocked</b><span class="muted small">macOS permission missing</span></figcaption><section class="panel panel-body"><div class="err-h"><span class="err-ic"><svg class="i" aria-hidden="true"><use href="#speaker"/></svg></span><div><h3 class="h3">Interviewly can't hear the interviewer</h3><p>macOS is blocking system audio. Open System Settings, go to Privacy and Security, then Screen and System Audio Recording, and turn on Interviewly.</p></div></div><div class="row gap-12 wrap" style="margin-top:16px"><button class="btn btn-primary">Open System Settings</button><button class="btn btn-quiet">Check again</button></div></section></figure><figure class="st"><figcaption><b>Renewal failed</b><span class="muted small">Card declined</span></figcaption><section class="panel panel-body"><div class="err-h"><span class="err-ic"><svg class="i" aria-hidden="true"><use href="#card"/></svg></span><div><h3 class="h3">Your payment didn't go through</h3><p>Your bank declined the Rs 6,000 renewal. You keep Pro until 31 December; we'll try again on 30 December.</p></div></div><div class="row gap-12 wrap" style="margin-top:16px"><button class="btn btn-primary">Pay another way</button><button class="btn btn-quiet">Update card</button></div></section></figure><figure class="st"><figcaption><b>No live hours left</b><span class="muted small">Session can't start</span></figcaption><section class="panel panel-body"><div class="err-h"><span class="err-ic warn"><svg class="i" aria-hidden="true"><use href="#clock"/></svg></span><div><h3 class="h3">You're out of live hours</h3><p>Mock interviews still work. Add hours to use the live assistant again.</p></div></div><div class="row gap-12 wrap" style="margin-top:16px"><button class="btn btn-primary">Buy 3 hours for Rs 2,000</button><button class="btn btn-quiet">See plans</button></div></section></figure><figure class="st"><figcaption><b>Unreadable resume</b><span class="muted small">Scanned PDF</span></figcaption><section class="panel panel-body"><div class="err-h"><span class="err-ic"><svg class="i" aria-hidden="true"><use href="#doc"/></svg></span><div><h3 class="h3">We couldn't read this file</h3><p>Resume_scan.pdf is a scanned image, so it has no text to read. Upload a PDF with selectable text, or a Word document.</p></div></div><div class="row gap-12 wrap" style="margin-top:16px"><button class="btn btn-primary"><svg class="i" aria-hidden="true"><use href="#upload"/></svg>Upload another file</button></div></section></figure><figure class="st"><figcaption><b>Can't hide on this PC</b><span class="muted small">Old Windows version</span></figcaption><section class="panel panel-body"><div class="err-h"><span class="err-ic warn"><svg class="i" aria-hidden="true"><use href="#eyeoff"/></svg></span><div><h3 class="h3">This PC can't hide the assistant</h3><p>Windows 10 version 1909 shows a black box instead of hiding the window. Update to version 2004 or later to use this option.</p></div></div><div class="row gap-12 wrap" style="margin-top:16px"><button class="btn btn-quiet">How to update Windows</button></div></section></figure></div>
+<h2 class="title" style="margin-top:12px">During a live session</h2>
+<div class="states"><figure class="st"><figcaption><b>Connection lost</b><span class="muted small">Overlay</span></figcaption><aside class="overlay" aria-label="Interviewly assistant"><div class="ov-head"><span class="ov-state"><span class="pulse think"></span>Reconnecting</span><span class="ov-time">23:10</span></div><div class="ov-body"><p class="ov-q"><strong>Your internet dropped.</strong> Trying again every few seconds. Session time is paused and the transcript is safe.</p></div></aside></figure><figure class="st"><figcaption><b>Hours running out</b><span class="muted small">Overlay</span></figcaption><aside class="overlay" aria-label="Interviewly assistant"><div class="ov-head"><span class="ov-state"><span class="pulse"></span>Listening</span><span class="privacy maybe"><svg class="i i-sm" aria-hidden="true"><use href="#clock"/></svg>2 min of hours left</span><span class="ov-time">41:58</span></div><div class="ov-body"><p class="ov-q">When your hours run out, this session keeps going for up to 10 grace minutes. It won't stop mid-answer.</p></div></aside></figure></div>
+</main>
+
+</body>
+</html>

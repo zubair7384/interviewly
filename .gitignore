@@ -1,0 +1,18 @@
+# Dependencies and build output
+node_modules/
+dist/
+out/
+
+# Secrets: never commit real keys. Copy poc/.env.example to poc/.env locally.
+.env
+.env.*
+!.env.example
+
+# Test audio and recordings (personal data)
+recordings/
+*.wav
+
+# OS and tooling
+.DS_Store
+__pycache__/
+*.log

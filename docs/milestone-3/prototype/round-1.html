@@ -1,0 +1,494 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Interviewly Design Mockups</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#F7F8FA;--surface:#FFFFFF;--muted:#F1F4F7;--border:#E3E8EE;
+  --text:#0D1726;--text-2:#5B6778;--text-3:#8A95A5;
+  --accent:#0E8A6A;--accent-h:#0B7458;--accent-soft:#E5F4EF;--accent-text:#0A6B52;
+  --success:#16A34A;--warning:#C27803;--warning-soft:#FDF4E3;--danger:#DC2626;
+  --ov:rgba(14,20,29,.90);--ov-b:rgba(255,255,255,.08);--ov-t:#EEF2F6;--ov-m:#9DA9B8;
+  --r-sm:6px;--r-md:8px;--r-lg:12px;--r-xl:16px;
+  --sh-card:0 1px 2px rgba(13,23,38,.06),0 1px 1px rgba(13,23,38,.04);
+  --sh-raised:0 8px 24px rgba(13,23,38,.10);
+  --font:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,Menlo,monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--font);background:#E9EDF2;color:var(--text);font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased;padding:40px 16px 80px}
+.gallery{max-width:1280px;margin:0 auto;display:flex;flex-direction:column;gap:56px}
+.gallery>*{min-width:0}
+.tbl{overflow-x:auto}
+.tbl table{min-width:640px}
+.intro h1{font-size:28px;font-weight:700;letter-spacing:-.02em}
+.intro p{color:var(--text-2);margin-top:6px;max-width:760px}
+.label{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--text-2);margin-bottom:12px;display:flex;gap:10px;align-items:center}
+.label span{background:#fff;border:1px solid var(--border);border-radius:999px;padding:2px 10px;letter-spacing:0;text-transform:none;font-weight:500}
+.frame{background:var(--bg);border:1px solid #D5DCE4;border-radius:14px;overflow:hidden;box-shadow:0 20px 50px rgba(13,23,38,.10)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;padding:0 16px;border-radius:var(--r-md);font:600 14px var(--font);border:1px solid transparent;cursor:pointer;white-space:nowrap}
+.btn-primary{background:var(--accent);color:#fff}
+.btn-primary:hover{background:var(--accent-h)}
+.btn-secondary{background:var(--surface);border-color:var(--border);color:var(--text)}
+.btn-ghost{background:transparent;color:var(--text-2)}
+.btn-lg{height:48px;padding:0 22px;font-size:15px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);box-shadow:var(--sh-card)}
+.pill{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:999px;font-size:12px;font-weight:600}
+.pill-accent{background:var(--accent-soft);color:var(--accent-text)}
+.pill-warn{background:var(--warning-soft);color:#8A5A00}
+.pill-muted{background:var(--muted);color:var(--text-2)}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+.logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:16px;letter-spacing:-.01em}
+.logo-mark{width:28px;height:28px;border-radius:8px;background:linear-gradient(135deg,#12A27D,#0B6E55);display:grid;place-items:center}
+.logo-mark svg{width:16px;height:16px}
+svg.i{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+/* ---------- 1. Overlay on a meeting ---------- */
+.meet{position:relative;height:620px;background:#1B1F26;display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:14px 14px 72px}
+.tile{border-radius:12px;position:relative;overflow:hidden;background:linear-gradient(160deg,#2E3742,#20262E)}
+.tile .face{position:absolute;inset:0;display:grid;place-items:center}
+.tile .avatar{width:120px;height:120px;border-radius:50%;background:linear-gradient(135deg,#5B6B7E,#3D4856);display:grid;place-items:center;font-size:40px;font-weight:600;color:#DCE3EA}
+.tile .name{position:absolute;left:12px;bottom:10px;font-size:12px;color:#E6EBF0;background:rgba(0,0,0,.45);padding:3px 8px;border-radius:6px}
+.meet-bar{position:absolute;left:0;right:0;bottom:0;height:60px;display:flex;justify-content:center;align-items:center;gap:10px}
+.meet-bar i{width:40px;height:40px;border-radius:50%;background:#2D333B;display:block}
+.meet-bar i.end{background:#D93025;width:56px;border-radius:20px}
+.ov{position:absolute;top:28px;right:28px;width:400px;background:var(--ov);border:1px solid var(--ov-b);border-radius:14px;color:var(--ov-t);box-shadow:0 18px 48px rgba(0,0,0,.45);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);overflow:hidden}
+.ov-head{display:flex;align-items:center;justify-content:space-between;padding:10px 12px 10px 14px;border-bottom:1px solid var(--ov-b)}
+.ov-status{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;color:var(--ov-m)}
+.ov-status .dot{background:#2BB894;box-shadow:0 0 0 3px rgba(43,184,148,.18)}
+.ov-right{display:flex;align-items:center;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 8px;border-radius:999px;font-size:11px;font-weight:600}
+.chip-ok{background:rgba(43,184,148,.14);color:#5FD9B8}
+.chip-warn{background:rgba(245,185,71,.14);color:#F5C66B}
+.chip-time{color:var(--ov-m);font-variant-numeric:tabular-nums}
+.ov-icon{width:24px;height:24px;border-radius:6px;display:grid;place-items:center;color:var(--ov-m)}
+.ov-body{padding:14px 16px 12px}
+.ov-q{font-size:12px;color:var(--ov-m);display:flex;gap:8px;align-items:flex-start}
+.ov-q b{color:var(--ov-t);font-weight:500}
+.ov-type{font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#5FD9B8;background:rgba(43,184,148,.12);border-radius:4px;padding:2px 6px;flex:none;margin-top:1px}
+.ov-headline{font-size:16px;font-weight:600;line-height:1.4;margin:12px 0 10px;letter-spacing:-.005em}
+.ov-points{list-style:none;display:flex;flex-direction:column;gap:7px}
+.ov-points li{display:grid;grid-template-columns:auto 1fr;gap:8px;font-size:13.5px;line-height:1.45;color:#D7DEE6}
+.ov-points li span.k{font-size:10px;font-weight:700;letter-spacing:.04em;color:var(--ov-m);background:rgba(255,255,255,.06);border-radius:4px;padding:2px 5px;height:fit-content;margin-top:1px;min-width:22px;text-align:center}
+.cursor{display:inline-block;width:7px;height:15px;background:#5FD9B8;vertical-align:-2px;margin-left:2px;border-radius:1px}
+.ov-foot{display:flex;justify-content:space-between;align-items:center;padding:9px 14px;border-top:1px solid var(--ov-b);font-size:11px;color:var(--ov-m)}
+.keys{display:flex;gap:10px}
+kbd{font:500 10.5px var(--mono);color:#C9D2DC;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.08);border-radius:4px;padding:1px 5px;margin-right:4px}
+.states{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;padding:28px;background:#1B1F26}
+.states .ov{position:relative;top:auto;right:auto;width:100%}
+.state-cap{color:#9DA9B8;font-size:12px;margin-top:10px;text-align:center}
+.listen{display:flex;align-items:center;gap:10px;padding:20px 16px;color:var(--ov-m);font-size:13px}
+.wave{display:flex;gap:3px;align-items:center;height:18px}
+.wave i{display:block;width:3px;border-radius:2px;background:#5FD9B8}
+.partial{padding:0 16px 16px;font-size:13.5px;color:#D7DEE6}
+.partial em{color:var(--ov-m);font-style:normal}
+.warnbox{margin:0 16px 14px;padding:10px 12px;border-radius:10px;background:rgba(245,185,71,.10);border:1px solid rgba(245,185,71,.22);font-size:12.5px;color:#F3D597;display:flex;gap:8px}
+
+/* ---------- 2. Desktop setup window ---------- */
+.win{display:grid;grid-template-columns:220px 1fr;min-height:640px}
+.titlebar{grid-column:1/-1;height:38px;display:flex;align-items:center;gap:8px;padding:0 14px;background:#fff;border-bottom:1px solid var(--border)}
+.winctl{margin-left:auto;display:flex;gap:22px;color:var(--text-2)}.winctl .i{width:14px;height:14px;stroke-width:1.6}
+.side{background:#fff;border-right:1px solid var(--border);padding:16px 12px;display:flex;flex-direction:column;gap:2px}
+.side .logo{padding:4px 8px 16px}
+.nav{display:flex;align-items:center;gap:10px;height:36px;padding:0 10px;border-radius:8px;color:var(--text-2);font-weight:500}
+.nav.on{background:var(--accent-soft);color:var(--accent-text)}
+.side .grow{flex:1}
+.hours{margin:8px 4px 0;padding:12px;border:1px solid var(--border);border-radius:10px}
+.hours small{color:var(--text-2);font-size:12px}
+.bar{height:6px;background:var(--muted);border-radius:999px;margin:8px 0 6px;overflow:hidden}
+.bar b{display:block;height:100%;background:var(--accent);border-radius:999px}
+.main{padding:28px 32px;display:flex;flex-direction:column;gap:20px}
+.h2{font-size:22px;font-weight:700;letter-spacing:-.015em}
+.sub{color:var(--text-2);margin-top:2px}
+.grid2{display:grid;grid-template-columns:1.25fr 1fr;gap:20px}
+.card-h{padding:16px 18px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center}
+.card-h h3{font-size:15px;font-weight:600}
+.card-b{padding:18px;display:flex;flex-direction:column;gap:16px}
+.field label{display:block;font-size:13px;font-weight:600;margin-bottom:6px}
+.select{height:42px;border:1px solid var(--border);border-radius:var(--r-md);display:flex;align-items:center;justify-content:space-between;padding:0 12px;background:#fff}
+.select .meta{color:var(--text-3);font-size:12px}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);background:var(--muted);border-radius:10px;padding:4px;gap:4px}
+.seg div{height:34px;border-radius:7px;display:grid;place-items:center;font-weight:600;color:var(--text-2);font-size:13px}
+.seg .on{background:#fff;color:var(--text);box-shadow:var(--sh-card)}
+.meter{display:grid;grid-template-columns:110px 1fr 54px;align-items:center;gap:12px}
+.meter .name{font-weight:500;display:flex;align-items:center;gap:8px}
+.lvl{display:flex;gap:3px}
+.lvl i{flex:1;height:10px;border-radius:2px;background:var(--muted)}
+.lvl i.on{background:var(--accent)}
+.ok{color:var(--success);font-weight:600;font-size:12px;text-align:right}
+.check{display:flex;gap:10px;align-items:flex-start;font-size:13px;color:var(--text-2)}
+.box{width:18px;height:18px;border-radius:5px;background:var(--accent);flex:none;display:grid;place-items:center;margin-top:1px}
+.privacy{display:flex;gap:12px;padding:14px;border-radius:10px;background:var(--accent-soft);border:1px solid #CBE9DF}
+.privacy b{display:block;font-size:13px;color:var(--accent-text)}
+.privacy p{font-size:12.5px;color:#2D5E50}
+.toggle{width:36px;height:20px;border-radius:999px;background:var(--accent);position:relative;flex:none;margin-left:auto}
+.toggle:after{content:"";position:absolute;right:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#fff}
+
+/* ---------- 3. Web dashboard ---------- */
+.top{height:60px;background:#fff;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;padding:0 28px}
+.top nav{display:flex;gap:4px}
+.top nav a{padding:8px 12px;border-radius:8px;color:var(--text-2);font-weight:500;text-decoration:none}
+.top nav a.on{color:var(--text);background:var(--muted)}
+.me{width:32px;height:32px;border-radius:50%;background:#D7E2EC;display:grid;place-items:center;font-weight:600;font-size:12px;color:#334155}
+.dash{padding:28px;display:flex;flex-direction:column;gap:20px}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.kpi{padding:16px 18px}
+.kpi small{color:var(--text-2);font-size:12.5px;font-weight:500}
+.kpi .v{font-size:26px;font-weight:700;letter-spacing:-.02em;margin-top:4px;font-variant-numeric:tabular-nums}
+.kpi .d{font-size:12px;color:var(--text-3);margin-top:2px}
+.hero-card{padding:22px 24px;display:flex;justify-content:space-between;align-items:center;background:linear-gradient(120deg,#0E8A6A 0%,#0B6E55 100%);color:#fff;border:none}
+.hero-card p{color:rgba(255,255,255,.82);margin-top:4px}
+.hero-card .btn-secondary{background:#fff;border-color:#fff}
+table{width:100%;border-collapse:collapse}
+th{font-size:12px;font-weight:600;color:var(--text-2);text-align:left;padding:10px 18px;background:#FAFBFC;border-bottom:1px solid var(--border)}
+td{padding:13px 18px;border-bottom:1px solid var(--border);font-size:13.5px}
+tr:last-child td{border-bottom:none}
+td .t{font-weight:600}
+td .s{color:var(--text-3);font-size:12px}
+.score{font-weight:700;font-variant-numeric:tabular-nums}
+
+/* ---------- 4. Pricing ---------- */
+.pricing{padding:48px 40px 56px;background:#fff}
+.pricing-h{text-align:center;max-width:620px;margin:0 auto 32px}
+.pricing-h h2{font-size:32px;font-weight:700;letter-spacing:-.025em}
+.pricing-h p{color:var(--text-2);margin-top:8px;font-size:15px}
+.switch{display:inline-flex;background:var(--muted);border-radius:999px;padding:4px;margin-top:18px}
+.switch span{padding:6px 14px;border-radius:999px;font-weight:600;font-size:13px;color:var(--text-2)}
+.switch .on{background:#fff;color:var(--text);box-shadow:var(--sh-card)}
+.plans{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;max-width:1040px;margin:0 auto}
+.plan{padding:24px;display:flex;flex-direction:column;gap:16px;position:relative}
+.plan.pop{border:2px solid var(--accent);box-shadow:var(--sh-raised)}
+.plan .tag{position:absolute;top:-12px;left:24px}
+.plan h3{font-size:16px;font-weight:600}
+.plan .desc{color:var(--text-2);font-size:13px;margin-top:2px}
+.price{display:flex;align-items:baseline;gap:6px}
+.price b{font-size:34px;font-weight:700;letter-spacing:-.025em}
+.price span{color:var(--text-2)}
+.feat{list-style:none;display:flex;flex-direction:column;gap:9px;font-size:13.5px}
+.feat li{display:flex;gap:9px;align-items:flex-start}
+.feat svg{color:var(--accent);margin-top:2px}
+.pay{display:flex;justify-content:center;gap:10px;margin-top:28px;flex-wrap:wrap}
+.pay span{border:1px solid var(--border);border-radius:8px;padding:6px 12px;font-size:12px;font-weight:600;color:var(--text-2);background:#fff}
+.packs{max-width:1040px;margin:20px auto 0;padding:18px 22px;display:flex;justify-content:space-between;align-items:center;background:var(--muted);border:1px solid var(--border);border-radius:var(--r-lg)}
+
+/* ---------- 5. Report ---------- */
+.report{padding:28px;display:grid;grid-template-columns:320px 1fr;gap:20px}
+.ring{width:132px;height:132px;border-radius:50%;background:conic-gradient(var(--accent) 0 78%,var(--muted) 78% 100%);display:grid;place-items:center;margin:4px auto 0}
+.ring div{width:104px;height:104px;border-radius:50%;background:#fff;display:grid;place-items:center;text-align:center}
+.ring b{font-size:30px;font-weight:700;letter-spacing:-.02em;display:block;line-height:1}
+.ring small{color:var(--text-2);font-size:11px}
+.sc{display:flex;flex-direction:column;gap:12px}
+.sc-row{display:grid;grid-template-columns:120px 1fr 32px;align-items:center;gap:10px;font-size:13px}
+.sc-row .bar{margin:0}
+.fb{display:flex;flex-direction:column;gap:10px}
+.fb-item{display:flex;gap:10px;font-size:13.5px}
+.fb-ic{width:22px;height:22px;border-radius:6px;display:grid;place-items:center;flex:none}
+.qa{border:1px solid var(--border);border-radius:10px;padding:14px 16px}
+.qa .q{font-weight:600}
+.qa .a{color:var(--text-2);margin-top:6px;font-size:13.5px}
+.qa .better{margin-top:10px;padding:10px 12px;background:var(--accent-soft);border-radius:8px;font-size:13px;color:#24564A}
+.foot-note{color:var(--text-2);font-size:12.5px}
+
+@media (max-width:900px){
+  .meet{grid-template-columns:1fr;height:auto;padding-bottom:72px}.tile{height:200px}
+  .ov{position:relative;top:auto;right:auto;width:100%;margin-top:10px}
+  .states,.grid2,.kpis,.plans,.report{grid-template-columns:1fr}
+  .win{grid-template-columns:1fr}.side{display:none}
+  .top nav{display:none}.hero-card{flex-direction:column;align-items:flex-start;gap:14px}
+  .top{padding:0 16px}.main,.dash,.report{padding:20px 16px}.pricing{padding:32px 16px}
+  .packs{flex-direction:column;align-items:flex-start;gap:12px}
+  .ov-foot{flex-wrap:wrap;gap:6px}.keys{flex-wrap:wrap}
+  .card-h{flex-wrap:wrap;gap:10px}.meter{grid-template-columns:96px 1fr 40px}
+  .states{padding:16px}.meet{padding:10px 10px 72px}
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <symbol id="shield" viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/></symbol>
+    <symbol id="shield-warn" viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="M12 9v4M12 16h.01"/></symbol>
+    <symbol id="check" viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></symbol>
+    <symbol id="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+    <symbol id="grip" viewBox="0 0 24 24"><circle cx="9" cy="6" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/></symbol>
+    <symbol id="mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+    <symbol id="speaker" viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></symbol>
+    <symbol id="home" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></symbol>
+    <symbol id="play" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l6-3.5z"/></symbol>
+    <symbol id="doc" viewBox="0 0 24 24"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></symbol>
+    <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+    <symbol id="card" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/></symbol>
+    <symbol id="up" viewBox="0 0 24 24"><path d="M7 17L17 7M9 7h8v8"/></symbol>
+    <symbol id="spark" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></symbol>
+    <symbol id="x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="logo" viewBox="0 0 24 24"><path d="M5 7h9a5 5 0 0 1 0 10H9l-4 3z" stroke="#fff" stroke-width="2.2" fill="none" stroke-linejoin="round"/><circle cx="10" cy="12" r="1.2" fill="#fff"/><circle cx="14" cy="12" r="1.2" fill="#fff"/></symbol>
+  </defs>
+</svg>
+
+<div class="gallery">
+  <header class="intro">
+    <h1>Interviewly: design mockups, round 1</h1>
+    <p>Milestone 3 draft, 3 December 2026. Static mockups of five key screens using the design tokens in <code>design-tokens.json</code>. "Interviewly" and the teal accent are working choices until the trademark check. All names and data are fictional.</p>
+  </header>
+
+  <!-- 1 -->
+  <section>
+    <div class="label">1 · Live assistant overlay <span>Desktop, over a video call</span></div>
+    <div class="frame">
+      <div class="meet">
+        <div class="tile"><div class="face"><div class="avatar">HR</div></div><div class="name">Hamza R. · Engineering Manager</div></div>
+        <div class="tile"><div class="face"><div class="avatar">SA</div></div><div class="name">You</div></div>
+        <div class="meet-bar"><i></i><i></i><i></i><i class="end"></i></div>
+
+        <aside class="ov" aria-label="Interviewly assistant">
+          <div class="ov-head">
+            <div class="ov-status"><span class="dot"></span>Answering</div>
+            <div class="ov-right">
+              <span class="chip chip-ok"><svg class="i" style="width:12px;height:12px"><use href="#shield"/></svg>Hidden from share</span>
+              <span class="chip chip-time">18:42</span>
+              <span class="ov-icon"><svg class="i"><use href="#grip"/></svg></span>
+            </div>
+          </div>
+          <div class="ov-body">
+            <div class="ov-q"><span class="ov-type">Behavioral</span><b>Tell me about a time you handled a production incident under pressure.</b></div>
+            <p class="ov-headline">During a sale, our checkout failed for 18 minutes. I led the fix and cut repeat incidents to zero for the quarter.</p>
+            <ul class="ov-points">
+              <li><span class="k">S</span>Payment API timeouts blocked about 30% of orders at peak traffic.</li>
+              <li><span class="k">A</span>Rolled back the release, added a circuit breaker and a queue for retries.</li>
+              <li><span class="k">R</span><span>Recovered orders the same day; wrote the runbook the team still uses.<span class="cursor"></span></span></li>
+            </ul>
+          </div>
+          <div class="ov-foot">
+            <div class="keys"><span><kbd>Ctrl</kbd><kbd>↵</kbd>Ask</span><span><kbd>Ctrl</kbd><kbd>S</kbd>Shorter</span><span><kbd>Ctrl</kbd><kbd>H</kbd>Hide</span></div>
+            <span>6 h 40 m left</span>
+          </div>
+        </aside>
+      </div>
+      <div class="states">
+        <div>
+          <aside class="ov">
+            <div class="ov-head"><div class="ov-status"><span class="dot"></span>Listening</div><div class="ov-right"><span class="chip chip-ok"><svg class="i" style="width:12px;height:12px"><use href="#shield"/></svg>Hidden</span><span class="chip chip-time">02:15</span></div></div>
+            <div class="listen"><span class="wave"><i style="height:6px"></i><i style="height:14px"></i><i style="height:9px"></i><i style="height:17px"></i><i style="height:7px"></i><i style="height:12px"></i></span>Interviewer is speaking…</div>
+            <p class="partial"><em>Hamza:</em> So, walking through your resume, I see you migrated a service from MongoDB to Postgres. What…</p>
+          </aside>
+          <p class="state-cap">Listening: live partial transcript</p>
+        </div>
+        <div>
+          <aside class="ov">
+            <div class="ov-head"><div class="ov-status"><span class="dot" style="background:#F5B947;box-shadow:0 0 0 3px rgba(245,185,71,.18)"></span>Thinking</div><div class="ov-right"><span class="chip chip-ok"><svg class="i" style="width:12px;height:12px"><use href="#shield"/></svg>Hidden</span><span class="chip chip-time">02:21</span></div></div>
+            <div class="ov-body">
+              <div class="ov-q"><span class="ov-type">Technical</span><b>Why did you choose Postgres, and how did you migrate without downtime?</b></div>
+              <p class="ov-headline" style="color:#9DA9B8;font-weight:500">Preparing an answer from your resume…</p>
+            </div>
+          </aside>
+          <p class="state-cap">Question detected, answer starting</p>
+        </div>
+        <div>
+          <aside class="ov">
+            <div class="ov-head"><div class="ov-status"><span class="dot"></span>Listening</div><div class="ov-right"><span class="chip chip-warn"><svg class="i" style="width:12px;height:12px"><use href="#shield-warn"/></svg>May be visible</span><span class="chip chip-time">00:48</span></div></div>
+            <div class="warnbox"><svg class="i" style="color:#F5C66B;margin-top:1px"><use href="#shield-warn"/></svg><span>On this Mac, some meeting apps can capture this window when you share your screen. Run <b>Test my setup</b> before your interview.</span></div>
+            <div class="listen" style="padding-top:2px">Waiting for the next question…</div>
+          </aside>
+          <p class="state-cap">macOS: honest screen-share warning</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2 -->
+  <section>
+    <div class="label">2 · Interview setup <span>Desktop app, Windows</span></div>
+    <div class="frame">
+      <div class="win">
+        <div class="titlebar"><span style="font-size:12px;color:var(--text-2);font-weight:500">Interviewly</span><span class="winctl"><svg class="i"><path d="M5 12h14"/></svg><svg class="i"><rect x="6" y="6" width="12" height="12" rx="1"/></svg><svg class="i"><use href="#x"/></svg></span></div>
+        <aside class="side">
+          <div class="logo"><span class="logo-mark"><svg><use href="#logo"/></svg></span>Interviewly</div>
+          <div class="nav"><svg class="i"><use href="#home"/></svg>Home</div>
+          <div class="nav on"><svg class="i"><use href="#play"/></svg>New session</div>
+          <div class="nav"><svg class="i"><use href="#doc"/></svg>Resumes &amp; jobs</div>
+          <div class="nav"><svg class="i"><use href="#clock"/></svg>History</div>
+          <div class="nav"><svg class="i"><use href="#gear"/></svg>Settings</div>
+          <div class="grow"></div>
+          <div class="hours"><small>Pro plan · hours left</small><div class="bar"><b style="width:44%"></b></div><b style="font-size:13px">6 h 40 m</b> <small>of 15 h</small></div>
+        </aside>
+        <main class="main">
+          <div><h2 class="h2">Set up your interview</h2><p class="sub">Takes about a minute. We'll check your audio before you start.</p></div>
+          <div class="grid2">
+            <div class="card">
+              <div class="card-h"><h3>Interview details</h3><span class="pill pill-muted">Step 1 of 2</span></div>
+              <div class="card-b">
+                <div class="field"><label>Resume</label><div class="select"><span>Sara Ahmed · Frontend 2026.pdf</span><span class="meta">Updated 2 days ago <svg class="i" style="vertical-align:-3px"><use href="#chev"/></svg></span></div></div>
+                <div class="field"><label>Job</label><div class="select"><span>Senior Frontend Engineer · Northwind Labs</span><svg class="i"><use href="#chev"/></svg></div></div>
+                <div class="field"><label>Interview type</label><div class="seg"><div>Behavioral</div><div class="on">Mixed</div><div>Technical</div></div></div>
+                <div class="field"><label>Answer language</label><div class="select"><span>English</span><svg class="i"><use href="#chev"/></svg></div></div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-h"><h3>Audio and privacy</h3><span class="pill pill-accent"><svg class="i" style="width:12px;height:12px"><use href="#check"/></svg>Ready</span></div>
+              <div class="card-b">
+                <div class="meter"><span class="name"><svg class="i"><use href="#speaker"/></svg>Interviewer</span><div class="lvl"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i><i></i></div><span class="ok">Good</span></div>
+                <div class="meter"><span class="name"><svg class="i"><use href="#mic"/></svg>You</span><div class="lvl"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i></div><span class="ok">Good</span></div>
+                <div class="privacy"><svg class="i" style="width:20px;height:20px;color:var(--accent)"><use href="#shield"/></svg><div><b>Hide assistant from screen share</b><p>Verified on this PC. Other people won't see the assistant when you share your screen.</p></div><span class="toggle"></span></div>
+                <div class="check"><span class="box"><svg class="i" style="width:12px;height:12px;color:#fff;stroke-width:3"><use href="#check"/></svg></span><span>I'll follow the interviewer's rules and local recording-consent laws.</span></div>
+              </div>
+            </div>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <span class="foot-note">Audio is processed live and never stored.</span>
+            <div style="display:flex;gap:10px"><button class="btn btn-secondary">Test my setup</button><button class="btn btn-primary">Start session</button></div>
+          </div>
+        </main>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3 -->
+  <section>
+    <div class="label">3 · Dashboard <span>Web app</span></div>
+    <div class="frame">
+      <div class="top">
+        <div class="logo"><span class="logo-mark"><svg><use href="#logo"/></svg></span>Interviewly</div>
+        <nav><a class="on">Dashboard</a><a>Practice</a><a>History</a><a>Resumes</a><a>Billing</a></nav>
+        <div style="display:flex;gap:12px;align-items:center"><button class="btn btn-ghost">Download app</button><span class="me">SA</span></div>
+      </div>
+      <div class="dash">
+        <div><h2 class="h2">Good afternoon, Sara</h2><p class="sub">Your interview with Northwind Labs is on Thursday. Two practice sessions this week will help.</p></div>
+        <div class="card hero-card">
+          <div><b style="font-size:17px">Practise for Northwind Labs</b><p>A 20-minute mock interview built from the job description, with feedback at the end.</p></div>
+          <button class="btn btn-secondary btn-lg"><svg class="i"><use href="#play"/></svg>Start mock interview</button>
+        </div>
+        <div class="kpis">
+          <div class="card kpi"><small>Live hours left</small><div class="v">6h 40m</div><div class="d">of 15 h · renews 28 Dec</div></div>
+          <div class="card kpi"><small>Mock interviews</small><div class="v">12 <span style="font-size:15px;color:var(--text-3);font-weight:500">/ 40</span></div><div class="d">used this month</div></div>
+          <div class="card kpi"><small>Average score</small><div class="v">78</div><div class="d" style="color:var(--success)">+9 in the last 2 weeks</div></div>
+          <div class="card kpi"><small>Median answer time</small><div class="v">1.4 s</div><div class="d">from question to first words</div></div>
+        </div>
+        <div class="card">
+          <div class="card-h"><h3>Recent sessions</h3><button class="btn btn-ghost" style="height:32px">View all</button></div>
+          <div class="tbl"><table>
+            <thead><tr><th>Session</th><th>Type</th><th>Date</th><th>Duration</th><th>Score</th><th></th></tr></thead>
+            <tbody>
+              <tr><td><div class="t">Northwind Labs · Senior Frontend</div><div class="s">Mock interview · 6 questions</div></td><td><span class="pill pill-muted">Mock</span></td><td>Today, 2:10 pm</td><td>21 min</td><td class="score">82</td><td style="text-align:right;color:var(--accent-text);font-weight:600">Report →</td></tr>
+              <tr><td><div class="t">Orbit Health · Frontend Engineer</div><div class="s">Live session</div></td><td><span class="pill pill-accent">Live</span></td><td>Mon, 11:00 am</td><td>47 min</td><td class="score">76</td><td style="text-align:right;color:var(--accent-text);font-weight:600">Report →</td></tr>
+              <tr><td><div class="t">Behavioral warm-up</div><div class="s">Mock interview · 5 questions</div></td><td><span class="pill pill-muted">Mock</span></td><td>Sat, 8:30 pm</td><td>18 min</td><td class="score">71</td><td style="text-align:right;color:var(--accent-text);font-weight:600">Report →</td></tr>
+            </tbody>
+          </table></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4 -->
+  <section>
+    <div class="label">4 · Pricing <span>Website, Pakistan</span></div>
+    <div class="frame">
+      <div class="pricing">
+        <div class="pricing-h">
+          <h2>Simple plans, priced in rupees</h2>
+          <p>Practise as much as you need. Pay with card, JazzCash, Easypaisa or Raast. Cancel anytime in one click.</p>
+          <div class="switch"><span class="on">Monthly</span><span>Yearly · 2 months free</span></div>
+        </div>
+        <div class="plans">
+          <div class="card plan">
+            <div><h3>Basic</h3><p class="desc">For your first interviews</p></div>
+            <div class="price"><b>Rs 2,500</b><span>/ month</span></div>
+            <ul class="feat">
+              <li><svg class="i"><use href="#check"/></svg>5 live hours a month</li>
+              <li><svg class="i"><use href="#check"/></svg>10 mock interviews with feedback</li>
+              <li><svg class="i"><use href="#check"/></svg>Resume and job analysis</li>
+              <li><svg class="i"><use href="#check"/></svg>Fast answer model</li>
+            </ul>
+            <button class="btn btn-secondary" style="margin-top:auto">Choose Basic</button>
+          </div>
+          <div class="card plan pop">
+            <span class="pill pill-accent tag" style="background:var(--accent);color:#fff">Most popular</span>
+            <div><h3>Pro</h3><p class="desc">For an active job search</p></div>
+            <div class="price"><b>Rs 6,000</b><span>/ month</span></div>
+            <ul class="feat">
+              <li><svg class="i"><use href="#check"/></svg>15 live hours a month</li>
+              <li><svg class="i"><use href="#check"/></svg>40 mock interviews with feedback</li>
+              <li><svg class="i"><use href="#check"/></svg>Stronger model for technical questions</li>
+              <li><svg class="i"><use href="#check"/></svg>Detailed reports after every session</li>
+              <li><svg class="i"><use href="#check"/></svg>Unused hours roll over one month</li>
+            </ul>
+            <button class="btn btn-primary" style="margin-top:auto">Choose Pro</button>
+          </div>
+          <div class="card plan">
+            <div><h3>Premium</h3><p class="desc">For senior and technical roles</p></div>
+            <div class="price"><b>Rs 20,000</b><span>/ month</span></div>
+            <ul class="feat">
+              <li><svg class="i"><use href="#check"/></svg>30 live hours a month</li>
+              <li><svg class="i"><use href="#check"/></svg>100 mock interviews</li>
+              <li><svg class="i"><use href="#check"/></svg>Strongest model on every answer</li>
+              <li><svg class="i"><use href="#check"/></svg>System design and coding help</li>
+              <li><svg class="i"><use href="#check"/></svg>Priority support</li>
+            </ul>
+            <button class="btn btn-secondary" style="margin-top:auto">Choose Premium</button>
+          </div>
+        </div>
+        <div class="packs"><div><b>Just one interview coming up?</b> <span style="color:var(--text-2)">Hour packs, no subscription: Rs 2,000 for 3 hours or Rs 5,500 for 10 hours.</span></div><button class="btn btn-secondary">Buy hours</button></div>
+        <div class="pay"><span>Visa</span><span>Mastercard</span><span>JazzCash</span><span>Easypaisa</span><span>Raast</span><span>7-day refund if under 30 min used</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5 -->
+  <section>
+    <div class="label">5 · Session report <span>Web app</span></div>
+    <div class="frame">
+      <div class="top">
+        <div class="logo"><span class="logo-mark"><svg><use href="#logo"/></svg></span>Interviewly</div>
+        <nav><a>Dashboard</a><a>Practice</a><a class="on">History</a><a>Resumes</a><a>Billing</a></nav>
+        <span class="me">SA</span>
+      </div>
+      <div class="report">
+        <div style="display:flex;flex-direction:column;gap:20px">
+          <div class="card" style="padding:20px;text-align:center">
+            <small style="color:var(--text-2);font-weight:500">Overall score</small>
+            <div class="ring"><div><span><b>78</b><small>out of 100</small></span></div></div>
+            <p style="margin-top:12px;font-weight:600">Northwind Labs · Mock</p>
+            <p class="foot-note">Today · 21 minutes · 6 questions</p>
+          </div>
+          <div class="card" style="padding:18px">
+            <h3 style="font-size:14px;margin-bottom:14px">Breakdown</h3>
+            <div class="sc">
+              <div class="sc-row"><span>Structure (STAR)</span><div class="bar"><b style="width:84%"></b></div><b>84</b></div>
+              <div class="sc-row"><span>Relevance</span><div class="bar"><b style="width:80%"></b></div><b>80</b></div>
+              <div class="sc-row"><span>Technical depth</span><div class="bar"><b style="width:72%"></b></div><b>72</b></div>
+              <div class="sc-row"><span>Clarity</span><div class="bar"><b style="width:79%"></b></div><b>79</b></div>
+              <div class="sc-row"><span>Pace</span><div class="bar"><b style="width:68%;background:var(--warning)"></b></div><b>68</b></div>
+            </div>
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:20px">
+          <div class="card">
+            <div class="card-h"><h3>What went well, and what to work on</h3><button class="btn btn-secondary" style="height:34px">Practise weak answers</button></div>
+            <div class="card-b fb">
+              <div class="fb-item"><span class="fb-ic" style="background:#E7F6EC;color:var(--success)"><svg class="i" style="width:13px;height:13px;stroke-width:3"><use href="#check"/></svg></span><span>Clear STAR structure in behavioral answers, with measurable results.</span></div>
+              <div class="fb-item"><span class="fb-ic" style="background:#E7F6EC;color:var(--success)"><svg class="i" style="width:13px;height:13px;stroke-width:3"><use href="#check"/></svg></span><span>Good use of your payments project to show ownership.</span></div>
+              <div class="fb-item"><span class="fb-ic" style="background:var(--warning-soft);color:var(--warning)"><svg class="i" style="width:13px;height:13px"><use href="#up"/></svg></span><span>Technical answers stayed high-level. Name the trade-offs you considered.</span></div>
+              <div class="fb-item"><span class="fb-ic" style="background:var(--warning-soft);color:var(--warning)"><svg class="i" style="width:13px;height:13px"><use href="#up"/></svg></span><span>You spoke quickly in two answers (about 190 words a minute). Aim for 140–160.</span></div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-h"><h3>Question by question</h3><span class="pill pill-muted">6 questions</span></div>
+            <div class="card-b">
+              <div class="qa">
+                <div style="display:flex;justify-content:space-between;gap:12px"><span class="q">How would you improve the performance of a slow React page?</span><span class="score" style="color:var(--warning)">64</span></div>
+                <p class="a">You mentioned memoisation and code splitting, but didn't say how you would find the bottleneck first.</p>
+                <div class="better"><b>Stronger answer:</b> Start by measuring with the React Profiler and Lighthouse, fix the largest cost first (here, a 400 KB chart bundle), then memoise expensive lists, and confirm the gain with before-and-after numbers.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+</body>
+</html>

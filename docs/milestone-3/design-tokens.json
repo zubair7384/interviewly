@@ -1,0 +1,68 @@
+{
+  "$description": "Interviewly design tokens, round 2 (3 Dec 2026, contrast-checked). Concept: the jaali lattice. Working brand until the trademark check.",
+  "font": {
+    "display": "'Bricolage Grotesque', 'Atkinson Hyperlegible Next', system-ui, sans-serif",
+    "text": "'Atkinson Hyperlegible Next', 'Atkinson Hyperlegible', system-ui, -apple-system, 'Segoe UI', sans-serif",
+    "roles": {
+      "display": "Page titles, landing headlines, large numbers",
+      "text": "All interface text, including the live overlay, chosen for legibility under stress"
+    }
+  },
+  "size": {
+    "small": 13,
+    "body": 15,
+    "lead": 18,
+    "h3": 17,
+    "title": 28,
+    "displayL": "clamp(28px, 3.4vw, 40px)",
+    "displayXL": "clamp(38px, 5.4vw, 64px)",
+    "overlayAnswer": 17
+  },
+  "radius": {
+    "input": 6,
+    "panel": 10,
+    "overlay": 14
+  },
+  "color": {
+    "ink": "#151C3F",
+    "ink2": "#3D4466",
+    "ink3": "#646A89",
+    "indigo": "#2E3FA3",
+    "indigoHover": "#24338A",
+    "indigoWash": "#ECEEFA",
+    "paper": "#F5F6FA",
+    "surface": "#FFFFFF",
+    "line": "#DCDFEA",
+    "lineSoft": "#E9EBF2",
+    "marigold": "#F3B62D",
+    "marigoldWash": "#FDF3D8",
+    "madder": "#B23A2E",
+    "madderWash": "#F8E7E4",
+    "leaf": "#18754E",
+    "leafWash": "#E3F2EA",
+    "overlay": "rgba(21, 28, 63, 0.94)",
+    "overlayText": "#F2F3F8",
+    "overlayMuted": "#A9AFCB",
+    "lineStrong": "#80869F",
+    "marigoldStrong": "#B8800B"
+  },
+  "usage": {
+    "indigo": "Actions, links, focus, selected navigation",
+    "marigold": "Only the key phrase in a live answer, the current onboarding step and progress marks",
+    "ink": "Text and dark surfaces (overlay, next-interview panel, privacy band)",
+    "jaali": "Logo mark and dark backgrounds only; never behind body text on light surfaces",
+    "lineStrong": "Borders of inputs, quiet buttons, switches and radio controls (3:1 against white and paper)",
+    "marigoldStrong": "Marigold marks on light backgrounds, such as the current onboarding step"
+  },
+  "motion": {
+    "rule": "One orchestrated moment: the landing hero answer streams in once. Otherwise motion only answers user actions. Respect reduced motion."
+  },
+  "overlay": {
+    "defaultWidth": 400,
+    "minWidth": 320,
+    "fontSizeRange": [
+      14,
+      22
+    ]
+  }
+}

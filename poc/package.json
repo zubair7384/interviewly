@@ -1,0 +1,26 @@
+{
+  "name": "interviewly-poc",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Milestone 4 proof of concept: audio capture, speech relay, question detection and streamed answers. Throwaway code; production code starts in milestone 5.",
+  "type": "module",
+  "engines": {
+    "node": ">=23.6"
+  },
+  "scripts": {
+    "relay": "node relay/server.ts",
+    "desktop": "electron desktop/main.mjs",
+    "desktop:smoke": "electron desktop/main.mjs --smoke",
+    "test": "node --test test/*.test.ts",
+    "bench:detect": "node bench/detect.ts",
+    "bench:pipeline": "node bench/pipeline.ts",
+    "bench:llm": "node bench/llm-ttft.ts",
+    "bench:wer": "node bench/wer.ts"
+  },
+  "dependencies": {
+    "ws": "8.22.2"
+  },
+  "devDependencies": {
+    "electron": "45.3.4"
+  }
+}

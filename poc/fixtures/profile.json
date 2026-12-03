@@ -1,0 +1,10 @@
+{
+  "name": "Sara Ahmed (fictional)",
+  "summary": "Frontend engineer, 5 years in fintech and e-commerce. React, TypeScript, Next.js, web performance. Mentors junior engineers.",
+  "stories": [
+    { "title": "Checkout outage during a sale", "star": "S: payment API timeouts blocked about 30% of orders at peak. A: rolled back, added a circuit breaker and a retry queue. R: all orders recovered the same day, no repeat that quarter." },
+    { "title": "Faster product page", "star": "S: product page took 4.8 s to load. A: profiled, split a 400 KB chart bundle, memoised long lists. R: 40% faster load." },
+    { "title": "Postgres migration", "star": "S: payments service on MongoDB with reporting pain. A: dual writes behind a flag, backfill with checksums, gradual read switch. R: no downtime." }
+  ],
+  "job": { "company": "Northwind Labs (fictional)", "role": "Senior Frontend Engineer", "summary": "Lead performance work across checkout and account pages; mentor two engineers; accessible component library." }
+}

@@ -1,0 +1,580 @@
+openapi: 3.1.0
+info:
+  title: Interviewly API
+  version: 0.1.0-draft
+  description: |
+    Milestone 2 contract draft (3 December 2026). All routes are under /v1.
+    Auth: `Authorization: Bearer <access token>` (JWT, 15 minutes). Refresh tokens rotate and are
+    reuse-detected. Money is in minor units with an ISO currency code. Times are ISO 8601 UTC.
+    Errors use application/problem+json (RFC 9457) with a stable `code`.
+servers:
+  - url: https://api.example.com/v1
+security:
+  - bearer: []
+tags:
+  - name: auth
+  - name: me
+  - name: documents
+  - name: sessions
+  - name: mock
+  - name: billing
+  - name: webhooks
+  - name: app
+  - name: admin
+
+paths:
+  /auth/register:
+    post:
+      tags: [auth]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password, acceptTermsVersion]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string, minLength: 10, maxLength: 128 }
+                name: { type: string, maxLength: 100 }
+                acceptTermsVersion: { type: string }
+      responses:
+        '201': { description: Created; verification email sent, content: { application/json: { schema: { $ref: '#/components/schemas/User' } } } }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /auth/login:
+    post:
+      tags: [auth]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string }
+                mfaCode: { type: string }
+      responses:
+        '200': { description: Signed in, content: { application/json: { schema: { $ref: '#/components/schemas/TokenPair' } } } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+  /auth/google:
+    post:
+      tags: [auth]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [idToken], properties: { idToken: { type: string } } }
+      responses:
+        '200': { description: Signed in, content: { application/json: { schema: { $ref: '#/components/schemas/TokenPair' } } } }
+  /auth/refresh:
+    post:
+      tags: [auth]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [refreshToken], properties: { refreshToken: { type: string } } }
+      responses:
+        '200': { description: New pair; old refresh token revoked, content: { application/json: { schema: { $ref: '#/components/schemas/TokenPair' } } } }
+        '401': { description: Invalid or reused token; whole token family revoked, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+  /auth/logout:
+    post:
+      tags: [auth]
+      responses:
+        '204': { description: Refresh token family revoked }
+  /auth/verify-email:
+    post:
+      tags: [auth]
+      security: []
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [token], properties: { token: { type: string } } } } } }
+      responses: { '204': { description: Verified } }
+  /auth/forgot-password:
+    post:
+      tags: [auth]
+      security: []
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [email], properties: { email: { type: string, format: email } } } } } }
+      responses: { '204': { description: Always returned, to avoid revealing accounts } }
+  /auth/reset-password:
+    post:
+      tags: [auth]
+      security: []
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [token, password], properties: { token: { type: string }, password: { type: string, minLength: 10 } } } } } }
+      responses: { '204': { description: Password changed; all sessions revoked } }
+  /auth/desktop/authorize:
+    post:
+      tags: [auth]
+      description: Called by the web app after the user signs in, to approve a desktop PKCE request.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [codeChallenge, codeChallengeMethod, state, device]
+              properties:
+                codeChallenge: { type: string }
+                codeChallengeMethod: { type: string, enum: [S256] }
+                state: { type: string }
+                device: { $ref: '#/components/schemas/DeviceInput' }
+      responses:
+        '200': { description: One-time code for the deep link, content: { application/json: { schema: { type: object, properties: { code: { type: string }, redirect: { type: string } } } } } }
+        '403': { description: Device limit reached, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+  /auth/desktop/token:
+    post:
+      tags: [auth]
+      security: []
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [code, codeVerifier], properties: { code: { type: string }, codeVerifier: { type: string } } } } } }
+      responses:
+        '200': { description: Tokens for the desktop app, content: { application/json: { schema: { $ref: '#/components/schemas/TokenPair' } } } }
+
+  /me:
+    get:
+      tags: [me]
+      responses: { '200': { description: Current user, content: { application/json: { schema: { $ref: '#/components/schemas/User' } } } } }
+    patch:
+      tags: [me]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { name: { type: string }, locale: { type: string }, country: { type: string, minLength: 2, maxLength: 2 } } } } } }
+      responses: { '200': { description: Updated, content: { application/json: { schema: { $ref: '#/components/schemas/User' } } } } }
+    delete:
+      tags: [me]
+      description: Starts account deletion. Hard deletion completes within 30 days; payment records kept as tax law requires.
+      responses: { '202': { description: Deletion scheduled } }
+  /me/settings:
+    get:
+      tags: [me]
+      responses: { '200': { description: Settings, content: { application/json: { schema: { $ref: '#/components/schemas/Settings' } } } } }
+    patch:
+      tags: [me]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/Settings' } } } }
+      responses: { '200': { description: Updated, content: { application/json: { schema: { $ref: '#/components/schemas/Settings' } } } } }
+  /me/export:
+    post:
+      tags: [me]
+      responses: { '202': { description: Export job started; download link emailed } }
+  /me/devices:
+    get:
+      tags: [me]
+      responses: { '200': { description: Devices, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Device' } } } } } }
+  /me/devices/{id}:
+    delete:
+      tags: [me]
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses: { '204': { description: Device revoked } }
+
+  /documents:
+    get:
+      tags: [documents]
+      parameters:
+        - { name: kind, in: query, schema: { $ref: '#/components/schemas/DocumentKind' } }
+      responses: { '200': { description: Documents, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Document' } } } } } }
+    post:
+      tags: [documents]
+      description: Upload a resume (PDF or DOCX, up to 5 MB). Parsing runs in the background.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+                title: { type: string }
+      responses:
+        '202': { description: Accepted, content: { application/json: { schema: { $ref: '#/components/schemas/Document' } } } }
+        '413': { $ref: '#/components/responses/Problem' }
+        '415': { $ref: '#/components/responses/Problem' }
+  /documents/job-description:
+    post:
+      tags: [documents]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [title, text], properties: { title: { type: string }, text: { type: string, maxLength: 20000 }, url: { type: string, format: uri } } } } } }
+      responses: { '202': { description: Accepted, content: { application/json: { schema: { $ref: '#/components/schemas/Document' } } } } }
+  /documents/{id}:
+    get:
+      tags: [documents]
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses: { '200': { description: Document with parsed summary, content: { application/json: { schema: { $ref: '#/components/schemas/Document' } } } } }
+    patch:
+      tags: [documents]
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { title: { type: string }, summary: { type: object } } } } } }
+      responses: { '200': { description: Updated, content: { application/json: { schema: { $ref: '#/components/schemas/Document' } } } } }
+    delete:
+      tags: [documents]
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses: { '204': { description: Deleted, including chunks and stored file } }
+
+  /sessions:
+    get:
+      tags: [sessions]
+      parameters:
+        - { name: cursor, in: query, schema: { type: string } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+      responses: { '200': { description: Page of sessions, content: { application/json: { schema: { type: object, properties: { items: { type: array, items: { $ref: '#/components/schemas/Session' } }, nextCursor: { type: [string, 'null'] } } } } } } }
+    post:
+      tags: [sessions]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [mode]
+              properties:
+                mode: { type: string, enum: [LIVE, MOCK] }
+                resumeId: { type: string, format: uuid }
+                jobId: { type: string, format: uuid }
+                company: { type: string }
+                role: { type: string }
+                language: { type: string, default: en }
+                answerMode: { type: string, enum: [behavioral, technical, mixed], default: mixed }
+      responses:
+        '201': { description: Created, with a short-lived WebSocket ticket, content: { application/json: { schema: { $ref: '#/components/schemas/SessionCreated' } } } }
+        '402': { description: No hours left, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+        '409': { description: Another session is active, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+  /sessions/{id}:
+    get:
+      tags: [sessions]
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses: { '200': { description: Session, content: { application/json: { schema: { $ref: '#/components/schemas/Session' } } } } }
+    delete:
+      tags: [sessions]
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses: { '204': { description: Session, transcript, answers and report deleted } }
+  /sessions/{id}/consent:
+    post:
+      tags: [sessions]
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [types, policyVersion], properties: { types: { type: array, items: { type: string, enum: [RECORDING_REMINDER, EMPLOYER_RULES] } }, policyVersion: { type: string } } } } } }
+      responses: { '204': { description: Recorded } }
+  /sessions/{id}/ticket:
+    post:
+      tags: [sessions]
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      description: New WebSocket ticket for reconnecting.
+      responses: { '200': { description: Ticket, content: { application/json: { schema: { $ref: '#/components/schemas/WsTicket' } } } } }
+  /sessions/{id}/end:
+    post:
+      tags: [sessions]
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses: { '200': { description: Ended; report job queued, content: { application/json: { schema: { $ref: '#/components/schemas/Session' } } } } }
+  /sessions/{id}/transcript:
+    get:
+      tags: [sessions]
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses: { '200': { description: Utterances and answers in order, content: { application/json: { schema: { type: object, properties: { utterances: { type: array, items: { $ref: '#/components/schemas/Utterance' } }, answers: { type: array, items: { $ref: '#/components/schemas/Answer' } } } } } } } }
+  /sessions/{id}/report:
+    get:
+      tags: [sessions]
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses:
+        '200': { description: Report, content: { application/json: { schema: { $ref: '#/components/schemas/Report' } } } }
+        '202': { description: Still generating }
+  /answers/{id}/rating:
+    post:
+      tags: [sessions]
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [rating], properties: { rating: { type: integer, minimum: 1, maximum: 5 } } } } } }
+      responses: { '204': { description: Saved } }
+
+  /mock-sessions:
+    post:
+      tags: [mock]
+      description: Creates a MOCK session with a question plan generated from the job description.
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [jobId], properties: { jobId: { type: string, format: uuid }, resumeId: { type: string, format: uuid }, questionCount: { type: integer, minimum: 3, maximum: 15, default: 6 }, focus: { type: string, enum: [behavioral, technical, mixed] } } } } } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/SessionCreated' } } } }
+        '402': { $ref: '#/components/responses/Problem' }
+
+  /plans:
+    get:
+      tags: [billing]
+      security: []
+      parameters:
+        - { name: currency, in: query, schema: { type: string, enum: [PKR, USD], default: PKR } }
+      responses: { '200': { description: Active plans, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Plan' } } } } } }
+  /billing/subscription:
+    get:
+      tags: [billing]
+      responses: { '200': { description: Current subscription or null, content: { application/json: { schema: { oneOf: [{ $ref: '#/components/schemas/Subscription' }, { type: 'null' }] } } } } }
+  /billing/usage:
+    get:
+      tags: [billing]
+      responses: { '200': { description: Hour balance and usage, content: { application/json: { schema: { $ref: '#/components/schemas/Usage' } } } } }
+  /billing/invoices:
+    get:
+      tags: [billing]
+      responses: { '200': { description: Payments, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Payment' } } } } } }
+  /billing/checkout:
+    post:
+      tags: [billing]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [planCode], properties: { planCode: { type: string }, couponCode: { type: string }, method: { type: string, enum: [CARD, WALLET, RAAST] } } } } } }
+      responses: { '200': { description: Hosted checkout URL; access is granted only after the signed webhook, content: { application/json: { schema: { type: object, properties: { checkoutUrl: { type: string, format: uri }, expiresAt: { type: string, format: date-time } } } } } } }
+  /billing/cancel:
+    post:
+      tags: [billing]
+      responses: { '200': { description: Will cancel at period end, content: { application/json: { schema: { $ref: '#/components/schemas/Subscription' } } } } }
+  /billing/coupons/validate:
+    post:
+      tags: [billing]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [code, planCode], properties: { code: { type: string }, planCode: { type: string } } } } } }
+      responses: { '200': { description: Discount preview, content: { application/json: { schema: { type: object, properties: { valid: { type: boolean }, discountMinor: { type: integer }, bonusSeconds: { type: integer } } } } } } }
+
+  /webhooks/{provider}:
+    post:
+      tags: [webhooks]
+      security: []
+      description: Signature verified per provider, stored in webhook_events (unique by provider and event ID), confirmed with a server-side API call, then processed idempotently.
+      parameters:
+        - { name: provider, in: path, required: true, schema: { type: string, enum: [safepay, xpay, creem, paddle, polar] } }
+      requestBody: { required: true, content: { application/json: { schema: { type: object } } } }
+      responses:
+        '200': { description: Accepted (also for duplicates) }
+        '400': { description: Bad signature }
+
+  /app/config:
+    get:
+      tags: [app]
+      responses: { '200': { description: Feature flags and limits for the desktop app, content: { application/json: { schema: { type: object, additionalProperties: true } } } } }
+  /app/releases/latest:
+    get:
+      tags: [app]
+      security: []
+      parameters:
+        - { name: platform, in: query, required: true, schema: { type: string, enum: [WINDOWS, MACOS] } }
+        - { name: arch, in: query, required: true, schema: { type: string, enum: [x64, arm64] } }
+        - { name: version, in: query, required: true, schema: { type: string } }
+      responses: { '200': { description: Latest release for this device's rollout bucket, content: { application/json: { schema: { type: object, properties: { version: { type: string }, url: { type: string }, sha256: { type: string }, mandatory: { type: boolean } } } } } } }
+
+  /admin/users:
+    get:
+      tags: [admin]
+      parameters:
+        - { name: q, in: query, schema: { type: string } }
+        - { name: cursor, in: query, schema: { type: string } }
+      responses: { '200': { description: Users (metadata only) } }
+  /admin/users/{id}:
+    get:
+      tags: [admin]
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses: { '200': { description: User detail with plan, ledger, devices and session metadata } }
+  /admin/users/{id}/credits:
+    post:
+      tags: [admin]
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [seconds, reason], properties: { seconds: { type: integer }, reason: { type: string, minLength: 5 } } } } } }
+      responses: { '201': { description: Ledger entry created and audited } }
+  /admin/users/{id}/suspend:
+    post:
+      tags: [admin]
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [reason], properties: { reason: { type: string } } } } } }
+      responses: { '204': { description: Suspended and audited } }
+  /admin/sessions/{id}/transcript:
+    get:
+      tags: [admin]
+      description: Requires a reason; every access is written to the audit log.
+      parameters:
+        - { $ref: '#/components/parameters/Id' }
+        - { name: reason, in: query, required: true, schema: { type: string, minLength: 10 } }
+      responses: { '200': { description: Transcript } }
+  /admin/payments/{id}/refund:
+    post:
+      tags: [admin]
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [reason], properties: { reason: { type: string }, amountMinor: { type: integer } } } } } }
+      responses: { '202': { description: Refund requested at the provider } }
+  /admin/coupons:
+    get: { tags: [admin], responses: { '200': { description: Coupons } } }
+    post: { tags: [admin], responses: { '201': { description: Created } } }
+  /admin/flags:
+    get: { tags: [admin], responses: { '200': { description: Feature flags } } }
+    patch: { tags: [admin], responses: { '200': { description: Updated and audited } } }
+  /admin/ai-routing:
+    get: { tags: [admin], responses: { '200': { description: Routing rules and provider health } } }
+    patch: { tags: [admin], responses: { '200': { description: Updated and audited } } }
+  /admin/releases:
+    get: { tags: [admin], responses: { '200': { description: Releases } } }
+    post: { tags: [admin], responses: { '201': { description: Created } } }
+  /admin/metrics/overview:
+    get: { tags: [admin], responses: { '200': { description: Revenue, subscribers, live sessions, AI cost, latency } } }
+  /admin/metrics/costs:
+    get: { tags: [admin], responses: { '200': { description: Cost per interview hour by day, provider and plan } } }
+  /admin/audit-logs:
+    get: { tags: [admin], responses: { '200': { description: Audit log entries } } }
+
+components:
+  securitySchemes:
+    bearer: { type: http, scheme: bearer, bearerFormat: JWT }
+  parameters:
+    Id: { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+  responses:
+    Problem:
+      description: Error
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+  schemas:
+    Problem:
+      type: object
+      required: [type, title, status, code]
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        code: { type: string, examples: [EMAIL_TAKEN, NO_HOURS_LEFT, SESSION_ACTIVE, DEVICE_LIMIT, RATE_LIMITED] }
+        detail: { type: string }
+    TokenPair:
+      type: object
+      required: [accessToken, refreshToken, expiresIn]
+      properties:
+        accessToken: { type: string }
+        refreshToken: { type: string }
+        expiresIn: { type: integer, description: Seconds }
+    DeviceInput:
+      type: object
+      required: [fingerprint, platform]
+      properties:
+        fingerprint: { type: string, description: Hashed on the server }
+        platform: { type: string, enum: [WINDOWS, MACOS] }
+        osVersion: { type: string }
+        appVersion: { type: string }
+        label: { type: string }
+    Device:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        platform: { type: string }
+        label: { type: string }
+        appVersion: { type: string }
+        lastSeenAt: { type: string, format: date-time }
+    User:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string, format: email }
+        name: { type: [string, 'null'] }
+        role: { type: string, enum: [USER, SUPPORT, ADMIN] }
+        country: { type: [string, 'null'] }
+        locale: { type: string }
+        emailVerified: { type: boolean }
+        createdAt: { type: string, format: date-time }
+    Settings:
+      type: object
+      properties:
+        answerStyle: { type: string, enum: [concise, detailed, star] }
+        answerLanguage: { type: string }
+        customInstructions: { type: string, maxLength: 2000 }
+        hideFromScreenShare: { type: boolean, default: true }
+        retentionDays: { type: integer, enum: [0, 7, 30, 90] }
+        overlay:
+          type: object
+          properties:
+            opacity: { type: number, minimum: 0.4, maximum: 1 }
+            fontSize: { type: integer, minimum: 14, maximum: 22 }
+            theme: { type: string, enum: [dark, light] }
+    DocumentKind: { type: string, enum: [RESUME, JOB_DESCRIPTION, NOTE] }
+    Document:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        kind: { $ref: '#/components/schemas/DocumentKind' }
+        title: { type: string }
+        status: { type: string, enum: [UPLOADED, PROCESSING, READY, FAILED] }
+        summary: { type: [object, 'null'], description: Structured profile or job analysis }
+        createdAt: { type: string, format: date-time }
+    WsTicket:
+      type: object
+      properties:
+        url: { type: string, examples: ['wss://api.example.com/v1/realtime'] }
+        ticket: { type: string, description: Single use, valid 60 seconds }
+        expiresAt: { type: string, format: date-time }
+    Session:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        mode: { type: string, enum: [LIVE, MOCK] }
+        status: { type: string, enum: [CREATED, ACTIVE, PAUSED, ENDED, FAILED] }
+        company: { type: [string, 'null'] }
+        role: { type: [string, 'null'] }
+        language: { type: string }
+        startedAt: { type: [string, 'null'], format: date-time }
+        endedAt: { type: [string, 'null'], format: date-time }
+        billableSeconds: { type: integer }
+    SessionCreated:
+      allOf:
+        - $ref: '#/components/schemas/Session'
+        - type: object
+          properties:
+            ws: { $ref: '#/components/schemas/WsTicket' }
+            remainingSeconds: { type: integer }
+    Utterance:
+      type: object
+      properties:
+        seq: { type: integer }
+        speaker: { type: string, enum: [INTERVIEWER, CANDIDATE] }
+        text: { type: string }
+        startedMs: { type: integer }
+        endedMs: { type: integer }
+        isQuestion: { type: boolean }
+    Answer:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        utteranceSeq: { type: [integer, 'null'] }
+        tier: { type: string, enum: [FAST, ROUTED, STRONG] }
+        text: { type: string }
+        ttftMs: { type: [integer, 'null'] }
+        rating: { type: [integer, 'null'] }
+    Report:
+      type: object
+      properties:
+        sessionId: { type: string, format: uuid }
+        scores: { type: object, additionalProperties: { type: number } }
+        strengths: { type: array, items: { type: string } }
+        improvements: { type: array, items: { type: string } }
+        suggestedAnswers: { type: array, items: { type: object, properties: { question: { type: string }, answer: { type: string } } } }
+    Plan:
+      type: object
+      properties:
+        code: { type: string, examples: [pk_basic_month, pk_pro_month, pk_premium_month, pk_pack_3h] }
+        name: { type: string }
+        currency: { type: string }
+        priceMinor: { type: integer }
+        interval: { type: string, enum: [MONTH, YEAR, ONE_TIME] }
+        liveSeconds: { type: integer }
+        mockLimit: { type: integer }
+        modelTier: { type: string, enum: [FAST, ROUTED, STRONG] }
+    Subscription:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        planCode: { type: string }
+        status: { type: string, enum: [TRIALING, ACTIVE, PAST_DUE, CANCELED, EXPIRED] }
+        currentPeriodEnd: { type: string, format: date-time }
+        cancelAtPeriodEnd: { type: boolean }
+    Usage:
+      type: object
+      properties:
+        remainingSeconds: { type: integer }
+        usedThisPeriodSeconds: { type: integer }
+        mocksUsed: { type: integer }
+        mocksLimit: { type: integer }
+        expiring: { type: array, items: { type: object, properties: { seconds: { type: integer }, expiresAt: { type: string, format: date-time } } } }
+    Payment:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        amountMinor: { type: integer }
+        currency: { type: string }
+        kind: { type: string, enum: [SUBSCRIPTION, HOUR_PACK, EXTRA_HOURS, REFUND] }
+        status: { type: string, enum: [PENDING, SUCCEEDED, FAILED, REFUNDED, DISPUTED] }
+        createdAt: { type: string, format: date-time }

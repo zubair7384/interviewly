@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mock Interview</title>
+<link rel="stylesheet" href="assets/styles.css">
+<style>
+.mock{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:20px;align-items:start}
+.asker{padding:28px;background:var(--ink) var(--jaali);color:#fff;border-radius:var(--r-panel)}
+.asker .q{font-family:var(--display);font-weight:600;font-size:26px;line-height:1.25;letter-spacing:-0.015em;margin:14px 0 18px;max-width:22em}
+.who-row{display:flex;gap:12px;align-items:center;color:#C9CDE3}
+.avatar{width:40px;height:40px;border-radius:50%;background:#3A4270;display:grid;place-items:center;font-weight:700;color:#fff}
+.steps-dots{display:flex;gap:6px;margin-left:auto}.steps-dots i{width:22px;height:4px;border-radius:2px;background:rgba(255,255,255,.2)}.steps-dots i.on{background:var(--marigold)}
+.transcript{padding:20px;font-size:16px;line-height:1.6;color:var(--ink-2);min-height:150px}
+.transcript .live{color:var(--ink)}
+.rec{display:flex;align-items:center;gap:14px;padding:14px 20px;border-top:1px solid var(--line-soft)}
+.recdot{width:12px;height:12px;border-radius:50%;background:var(--madder);box-shadow:0 0 0 4px var(--madder-wash)}
+.timer{font-variant-numeric:tabular-nums;font-weight:700}
+.need li{list-style:none;padding:12px 0;border-top:1px solid var(--line-soft);font-size:14.5px}.need li:first-child{border-top:0;padding-top:0}
+@media(max-width:900px){.mock{grid-template-columns:1fr}.asker .q{font-size:21px}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="mark" viewBox="0 0 24 24"><g fill="#fff"><rect x="5.5" y="5.5" width="13" height="13"/><rect x="5.5" y="5.5" width="13" height="13" transform="rotate(45 12 12)"/></g><rect x="9.6" y="9.6" width="4.8" height="4.8" fill="#F3B62D"/></symbol>
+<symbol id="eyeoff" viewBox="0 0 24 24"><path d="M3 3l18 18"/><path d="M10.6 5.1A10.5 10.5 0 0 1 12 5c5 0 8.5 4.5 9.5 7a13 13 0 0 1-2.7 3.9M6.4 6.4C4.4 7.8 3 9.9 2.5 12c1 2.5 4.5 7 9.5 7a9.7 9.7 0 0 0 5.3-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></symbol>
+<symbol id="home" viewBox="0 0 24 24"><path d="M4 11l8-6 8 6v8a1 1 0 0 1-1 1h-4v-5H9v5H5a1 1 0 0 1-1-1z"/></symbol>
+<symbol id="mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+<symbol id="speaker" viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></symbol>
+<symbol id="doc" viewBox="0 0 24 24"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></symbol>
+<symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+<symbol id="card" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/></symbol>
+<symbol id="gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></symbol>
+<symbol id="play" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l6-3.5z"/></symbol>
+<symbol id="check" viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></symbol>
+<symbol id="lattice" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10"/><rect x="7" y="7" width="10" height="10" transform="rotate(45 12 12)"/></symbol>
+<symbol id="alert" viewBox="0 0 24 24"><path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17h.01"/></symbol>
+<symbol id="upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></symbol>
+<symbol id="search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></symbol>
+<symbol id="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+<symbol id="users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/></symbol>
+<symbol id="chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol>
+<symbol id="route" viewBox="0 0 24 24"><circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h7a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h7"/></symbol>
+<symbol id="flag" viewBox="0 0 24 24"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></symbol>
+<symbol id="download" viewBox="0 0 24 24"><path d="M12 4v12M7 11l5 5 5-5M4 20h16"/></symbol>
+<symbol id="google" viewBox="0 0 24 24"><path d="M21 12.2c0-.7-.1-1.3-.2-1.9H12v3.6h5.1a4.4 4.4 0 0 1-1.9 2.9v2.4h3.1c1.8-1.7 2.7-4.1 2.7-7z" fill="#4285F4" stroke="none"/><path d="M12 21.5c2.6 0 4.7-.9 6.3-2.3l-3.1-2.4c-.9.6-2 .9-3.2.9-2.5 0-4.6-1.7-5.3-3.9H3.5v2.5A9.5 9.5 0 0 0 12 21.5z" fill="#34A853" stroke="none"/><path d="M6.7 13.8a5.7 5.7 0 0 1 0-3.6V7.7H3.5a9.5 9.5 0 0 0 0 8.6z" fill="#FBBC05" stroke="none"/><path d="M12 6.3c1.4 0 2.6.5 3.6 1.4l2.7-2.7A9.5 9.5 0 0 0 3.5 7.7l3.2 2.5C7.4 8 9.5 6.3 12 6.3z" fill="#EA4335" stroke="none"/></symbol>
+</defs></svg>
+<div class="app"><aside class="side"><a class="brand" href="index.html"><span class="mark"><svg aria-hidden="true"><use href="#mark"/></svg></span>Interviewly</a><a class="nav" href="dashboard.html"><svg class="i" aria-hidden="true"><use href="#home"/></svg><span class="label">Home</span></a><a class="nav" href="mock.html" aria-current=page><svg class="i" aria-hidden="true"><use href="#play"/></svg><span class="label">Practice</span></a><a class="nav" href="history.html"><svg class="i" aria-hidden="true"><use href="#clock"/></svg><span class="label">History</span></a><a class="nav" href="resumes.html"><svg class="i" aria-hidden="true"><use href="#doc"/></svg><span class="label">Resumes and jobs</span></a><a class="nav" href="billing.html"><svg class="i" aria-hidden="true"><use href="#card"/></svg><span class="label">Plan and billing</span></a><a class="nav" href="settings.html"><svg class="i" aria-hidden="true"><use href="#gear"/></svg><span class="label">Settings</span></a><div class="spacer"></div><div class="meter-mini"><div class="row between small"><span class="muted">Live hours left</span><b>6 h 40 m</b></div><div class="bar" style="margin:8px 0 6px"><b style="width:44%"></b></div><span class="small muted">of 15 h on Pro, renews 28 Dec</span></div></aside><main class="main">
+<div class="page-head"><div><h1 class="title">Mock interview</h1><p>Northwind Labs, Senior Frontend Engineer. Answer out loud as you would in the real interview.</p></div><button class="btn btn-quiet">End and see feedback</button></div>
+<div class="mock">
+<div class="stack gap-20">
+<section class="asker"><div class="who-row"><span class="avatar">AI</span><span>Interviewer, question 3 of 6</span><span class="steps-dots"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i></span></div>
+<p class="q">How would you improve the performance of a slow React page that your team inherited?</p>
+<div class="row gap-12 wrap"><button class="btn btn-quiet btn-sm" style="background:transparent;color:#fff;border-color:rgba(255,255,255,.3)">Repeat question</button><button class="btn btn-quiet btn-sm" style="background:transparent;color:#fff;border-color:rgba(255,255,255,.3)">Skip</button></div></section>
+<section class="panel"><div class="panel-head"><h2 class="h3">Your answer</h2><span class="tag tag-plain">Speaking pace: steady</span></div>
+<p class="transcript">First I'd measure before changing anything, so I'd open the React Profiler and run Lighthouse on the slowest route. <span class="live">On our product page at Kestrel Pay, that showed the chart library was most of the bundle, so I</span><span class="caret" style="background:var(--indigo)"></span></p>
+<div class="rec"><span class="recdot"></span><span class="timer">01:12</span><span class="small muted">Aim for about 2 minutes</span><span style="margin-left:auto" class="row gap-8"><button class="btn btn-quiet btn-sm">Pause</button><button class="btn btn-primary btn-sm">Finish answer</button></span></div></section>
+</div>
+<aside class="panel"><div class="panel-head"><h2 class="h3">What this role looks for</h2></div><div class="panel-body"><ul class="need">
+<li><b>Performance work at scale</b><div class="small muted">Named three times in the job description</div></li>
+<li><b>Measuring before optimising</b><div class="small muted">Good place to mention the Profiler and Lighthouse</div></li>
+<li><b>Your related story</b><div class="small muted">Cut page load time by 40% at Kestrel Pay</div></li>
+</ul></div></aside>
+</div></main></div>
+
+</body>
+</html>

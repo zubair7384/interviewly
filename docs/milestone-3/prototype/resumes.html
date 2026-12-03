@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Resumes and Jobs</title>
+<link rel="stylesheet" href="assets/styles.css">
+<style>
+.two{display:grid;grid-template-columns:300px minmax(0,1fr);gap:20px;align-items:start}
+.list a{display:block;padding:14px 18px;border-top:1px solid var(--line-soft);color:var(--ink)}
+.list a:hover{background:var(--paper);text-decoration:none}
+.list a[aria-current]{background:var(--indigo-wash);box-shadow:inset 3px 0 var(--indigo)}
+.list .group{padding:14px 18px 6px;font-weight:700;font-size:13px;color:var(--ink-3)}
+.exp{padding:16px 0;border-top:1px solid var(--line-soft)}.exp:first-child{border-top:0;padding-top:0}
+.exp ul{margin:8px 0 0 18px;color:var(--ink-2);font-size:14.5px;display:flex;flex-direction:column;gap:4px}
+.star{display:grid;grid-template-columns:28px minmax(0,1fr);gap:4px 10px;font-size:14.5px;margin-top:10px}
+.star b{color:var(--indigo)}
+@media(max-width:900px){.two{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="mark" viewBox="0 0 24 24"><g fill="#fff"><rect x="5.5" y="5.5" width="13" height="13"/><rect x="5.5" y="5.5" width="13" height="13" transform="rotate(45 12 12)"/></g><rect x="9.6" y="9.6" width="4.8" height="4.8" fill="#F3B62D"/></symbol>
+<symbol id="eyeoff" viewBox="0 0 24 24"><path d="M3 3l18 18"/><path d="M10.6 5.1A10.5 10.5 0 0 1 12 5c5 0 8.5 4.5 9.5 7a13 13 0 0 1-2.7 3.9M6.4 6.4C4.4 7.8 3 9.9 2.5 12c1 2.5 4.5 7 9.5 7a9.7 9.7 0 0 0 5.3-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></symbol>
+<symbol id="home" viewBox="0 0 24 24"><path d="M4 11l8-6 8 6v8a1 1 0 0 1-1 1h-4v-5H9v5H5a1 1 0 0 1-1-1z"/></symbol>
+<symbol id="mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+<symbol id="speaker" viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></symbol>
+<symbol id="doc" viewBox="0 0 24 24"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></symbol>
+<symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+<symbol id="card" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/></symbol>
+<symbol id="gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></symbol>
+<symbol id="play" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l6-3.5z"/></symbol>
+<symbol id="check" viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></symbol>
+<symbol id="lattice" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10"/><rect x="7" y="7" width="10" height="10" transform="rotate(45 12 12)"/></symbol>
+<symbol id="alert" viewBox="0 0 24 24"><path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17h.01"/></symbol>
+<symbol id="upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></symbol>
+<symbol id="search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></symbol>
+<symbol id="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+<symbol id="users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/></symbol>
+<symbol id="chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol>
+<symbol id="route" viewBox="0 0 24 24"><circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h7a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h7"/></symbol>
+<symbol id="flag" viewBox="0 0 24 24"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></symbol>
+<symbol id="download" viewBox="0 0 24 24"><path d="M12 4v12M7 11l5 5 5-5M4 20h16"/></symbol>
+<symbol id="google" viewBox="0 0 24 24"><path d="M21 12.2c0-.7-.1-1.3-.2-1.9H12v3.6h5.1a4.4 4.4 0 0 1-1.9 2.9v2.4h3.1c1.8-1.7 2.7-4.1 2.7-7z" fill="#4285F4" stroke="none"/><path d="M12 21.5c2.6 0 4.7-.9 6.3-2.3l-3.1-2.4c-.9.6-2 .9-3.2.9-2.5 0-4.6-1.7-5.3-3.9H3.5v2.5A9.5 9.5 0 0 0 12 21.5z" fill="#34A853" stroke="none"/><path d="M6.7 13.8a5.7 5.7 0 0 1 0-3.6V7.7H3.5a9.5 9.5 0 0 0 0 8.6z" fill="#FBBC05" stroke="none"/><path d="M12 6.3c1.4 0 2.6.5 3.6 1.4l2.7-2.7A9.5 9.5 0 0 0 3.5 7.7l3.2 2.5C7.4 8 9.5 6.3 12 6.3z" fill="#EA4335" stroke="none"/></symbol>
+</defs></svg>
+<div class="app"><aside class="side"><a class="brand" href="index.html"><span class="mark"><svg aria-hidden="true"><use href="#mark"/></svg></span>Interviewly</a><a class="nav" href="dashboard.html"><svg class="i" aria-hidden="true"><use href="#home"/></svg><span class="label">Home</span></a><a class="nav" href="mock.html"><svg class="i" aria-hidden="true"><use href="#play"/></svg><span class="label">Practice</span></a><a class="nav" href="history.html"><svg class="i" aria-hidden="true"><use href="#clock"/></svg><span class="label">History</span></a><a class="nav" href="resumes.html" aria-current=page><svg class="i" aria-hidden="true"><use href="#doc"/></svg><span class="label">Resumes and jobs</span></a><a class="nav" href="billing.html"><svg class="i" aria-hidden="true"><use href="#card"/></svg><span class="label">Plan and billing</span></a><a class="nav" href="settings.html"><svg class="i" aria-hidden="true"><use href="#gear"/></svg><span class="label">Settings</span></a><div class="spacer"></div><div class="meter-mini"><div class="row between small"><span class="muted">Live hours left</span><b>6 h 40 m</b></div><div class="bar" style="margin:8px 0 6px"><b style="width:44%"></b></div><span class="small muted">of 15 h on Pro, renews 28 Dec</span></div></aside><main class="main">
+<div class="page-head"><div><h1 class="title">Resumes and jobs</h1><p>Answers use the resume and job you choose for each session.</p></div><div class="row gap-12"><button class="btn btn-quiet">Add job description</button><button class="btn btn-primary"><svg class="i" aria-hidden="true"><use href="#upload"/></svg>Upload resume</button></div></div>
+<div class="two">
+<nav class="panel list" aria-label="Documents"><div class="group">Resumes</div>
+<a href="#" aria-current="true"><b>Frontend 2026</b><div class="small muted">Updated 2 days ago, used in 9 sessions</div></a>
+<a href="#"><b>Full-stack, short version</b><div class="small muted">Updated 3 weeks ago</div></a>
+<div class="group">Jobs</div>
+<a href="#"><b>Northwind Labs</b><div class="small muted">Senior Frontend Engineer</div></a>
+<a href="#"><b>Orbit Health</b><div class="small muted">Frontend Engineer</div></a>
+<a href="#"><b>Kestrel Pay</b><div class="small muted">Staff Engineer, Payments UI</div></a></nav>
+<div class="stack gap-20">
+<section class="panel"><div class="panel-head"><div><h2 class="h3">Frontend 2026</h2><p class="small muted">Sara_Ahmed_Frontend_2026.pdf</p></div><div class="row gap-8"><button class="btn btn-quiet btn-sm">Replace file</button><button class="btn btn-danger btn-sm">Delete</button></div></div>
+<div class="panel-body">
+<p class="small muted" style="margin-bottom:6px">Summary used in answers</p>
+<textarea class="input" aria-label="Summary">Frontend engineer with 5 years in fintech and e-commerce. Strongest in React, TypeScript and performance work. Led checkout reliability at Kestrel Pay and mentors junior engineers.</textarea>
+<h3 class="h3" style="margin:22px 0 10px">Experience</h3>
+<div class="exp"><b>Frontend Engineer, Kestrel Pay</b> <span class="muted small">2022 to now</span><ul><li>Led the fix for an 18-minute checkout outage; no repeat that quarter</li><li>Cut product page load time by 40% with code splitting and image work</li></ul></div>
+<div class="exp"><b>Software Engineer, Bazaar Grid</b> <span class="muted small">2020 to 2022</span><ul><li>Built the seller dashboard used by 3,000 merchants</li></ul></div>
+</div></section>
+<section class="panel"><div class="panel-head"><h2 class="h3">Stories</h2><button class="btn btn-text">Add a story</button></div><div class="panel-body">
+<b>Checkout outage during a sale</b> <span class="tag tag-plain" style="margin-left:6px">Ownership</span><span class="tag tag-plain" style="margin-left:4px">Pressure</span>
+<div class="star"><b>S</b><span>Payment API timeouts blocked about 30% of orders at peak traffic.</span><b>T</b><span>Restore checkout fast without losing orders.</span><b>A</b><span>Rolled back, added a circuit breaker and a retry queue, paired with the payments team.</span><b>R</b><span>All orders recovered the same day; runbook still used.</span></div>
+</div></section>
+</div></div></main></div>
+
+</body>
+</html>

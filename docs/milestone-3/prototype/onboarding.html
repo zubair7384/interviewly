@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Onboarding</title>
+<link rel="stylesheet" href="assets/styles.css">
+<style>
+.onb{max-width:880px;margin:0 auto;padding:24px 24px 64px}
+.progress{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:28px 0 36px;list-style:none}
+.progress li{border-top:3px solid var(--line);padding-top:10px;font-weight:700;font-size:14px;color:var(--ink-3)}
+.progress li.done{border-color:var(--indigo);color:var(--ink-2)}
+.progress li.now{border-color:var(--marigold-strong);color:var(--ink)}
+.progress a{color:inherit}
+.drop{display:flex;gap:16px;align-items:center;padding:16px 18px;border:1px solid var(--line);border-radius:var(--r-panel);background:var(--surface)}
+.file{width:42px;height:48px;border-radius:6px;background:var(--madder-wash);color:var(--madder);display:grid;place-items:center;font-weight:700;font-size:12px}
+.profile{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:20px;margin-top:20px}
+.kv{display:grid;grid-template-columns:110px 1fr;gap:10px 16px;font-size:14.5px}.kv dt{color:var(--ink-3)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.story{padding:14px 0;border-top:1px solid var(--line-soft);display:flex;gap:12px;justify-content:space-between}
+.story:first-child{border-top:0;padding-top:0}
+.actions{display:flex;justify-content:space-between;align-items:center;margin-top:28px;gap:12px;flex-wrap:wrap}
+@media(max-width:900px){.profile{grid-template-columns:1fr}.progress li{font-size:12px}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="mark" viewBox="0 0 24 24"><g fill="#fff"><rect x="5.5" y="5.5" width="13" height="13"/><rect x="5.5" y="5.5" width="13" height="13" transform="rotate(45 12 12)"/></g><rect x="9.6" y="9.6" width="4.8" height="4.8" fill="#F3B62D"/></symbol>
+<symbol id="eyeoff" viewBox="0 0 24 24"><path d="M3 3l18 18"/><path d="M10.6 5.1A10.5 10.5 0 0 1 12 5c5 0 8.5 4.5 9.5 7a13 13 0 0 1-2.7 3.9M6.4 6.4C4.4 7.8 3 9.9 2.5 12c1 2.5 4.5 7 9.5 7a9.7 9.7 0 0 0 5.3-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></symbol>
+<symbol id="home" viewBox="0 0 24 24"><path d="M4 11l8-6 8 6v8a1 1 0 0 1-1 1h-4v-5H9v5H5a1 1 0 0 1-1-1z"/></symbol>
+<symbol id="mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+<symbol id="speaker" viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></symbol>
+<symbol id="doc" viewBox="0 0 24 24"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></symbol>
+<symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+<symbol id="card" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/></symbol>
+<symbol id="gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></symbol>
+<symbol id="play" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l6-3.5z"/></symbol>
+<symbol id="check" viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></symbol>
+<symbol id="lattice" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10"/><rect x="7" y="7" width="10" height="10" transform="rotate(45 12 12)"/></symbol>
+<symbol id="alert" viewBox="0 0 24 24"><path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17h.01"/></symbol>
+<symbol id="upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></symbol>
+<symbol id="search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></symbol>
+<symbol id="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+<symbol id="users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/></symbol>
+<symbol id="chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol>
+<symbol id="route" viewBox="0 0 24 24"><circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h7a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h7"/></symbol>
+<symbol id="flag" viewBox="0 0 24 24"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></symbol>
+<symbol id="download" viewBox="0 0 24 24"><path d="M12 4v12M7 11l5 5 5-5M4 20h16"/></symbol>
+<symbol id="google" viewBox="0 0 24 24"><path d="M21 12.2c0-.7-.1-1.3-.2-1.9H12v3.6h5.1a4.4 4.4 0 0 1-1.9 2.9v2.4h3.1c1.8-1.7 2.7-4.1 2.7-7z" fill="#4285F4" stroke="none"/><path d="M12 21.5c2.6 0 4.7-.9 6.3-2.3l-3.1-2.4c-.9.6-2 .9-3.2.9-2.5 0-4.6-1.7-5.3-3.9H3.5v2.5A9.5 9.5 0 0 0 12 21.5z" fill="#34A853" stroke="none"/><path d="M6.7 13.8a5.7 5.7 0 0 1 0-3.6V7.7H3.5a9.5 9.5 0 0 0 0 8.6z" fill="#FBBC05" stroke="none"/><path d="M12 6.3c1.4 0 2.6.5 3.6 1.4l2.7-2.7A9.5 9.5 0 0 0 3.5 7.7l3.2 2.5C7.4 8 9.5 6.3 12 6.3z" fill="#EA4335" stroke="none"/></symbol>
+</defs></svg>
+<main class="onb"><a class="brand" href="index.html"><span class="mark"><svg aria-hidden="true"><use href="#mark"/></svg></span>Interviewly</a>
+<ol class="progress" aria-label="Setup steps"><li class="done"><a href="onboarding-goal.html">Your goal</a></li><li class="now" aria-current="step"><a href="onboarding.html">Resume</a></li><li class=""><a href="onboarding-job.html">Target job</a></li><li class=""><a href="onboarding-audio.html">Audio check</a></li></ol>
+<h1 class="title">Here's what we found in your resume</h1>
+<p class="muted" style="margin-top:6px">Check it now. Answers in practice and live sessions are built from this profile.</p>
+<div class="drop" style="margin-top:22px"><span class="file">PDF</span><div style="flex:1"><b>Sara_Ahmed_Frontend_2026.pdf</b><div class="small muted">2 pages, read in 6 seconds</div></div><button class="btn btn-quiet btn-sm"><svg class="i i-sm" aria-hidden="true"><use href="#upload"/></svg>Replace file</button></div>
+<div class="profile">
+<section class="panel"><div class="panel-head"><h2 class="h3">Profile</h2><button class="btn-text btn">Edit</button></div><div class="panel-body">
+<dl class="kv"><dt>Current role</dt><dd>Frontend Engineer, Kestrel Pay</dd><dt>Experience</dt><dd>5 years</dd><dt>Location</dt><dd>Lahore, open to remote</dd><dt>Education</dt><dd>BS Computer Science, FAST-NUCES</dd></dl>
+<hr class="rule" style="margin:18px 0">
+<p class="small muted" style="margin-bottom:8px">Strongest skills</p>
+<div class="chips"><span class="tag tag-indigo">React</span><span class="tag tag-indigo">TypeScript</span><span class="tag tag-indigo">Next.js</span><span class="tag tag-plain">Node.js</span><span class="tag tag-plain">PostgreSQL</span><span class="tag tag-plain">Web performance</span><span class="tag tag-plain">Testing</span></div>
+</div></section>
+<section class="panel"><div class="panel-head"><h2 class="h3">Stories worth telling</h2><span class="tag tag-marigold">4 found</span></div><div class="panel-body">
+<div class="story"><div><b>Checkout outage during a sale</b><div class="small muted">Ownership, working under pressure</div></div><button class="btn-text btn">Review</button></div>
+<div class="story"><div><b>Cut page load time by 40%</b><div class="small muted">Impact, technical depth</div></div><button class="btn-text btn">Review</button></div>
+<div class="story"><div><b>Moved payments service to Postgres</b><div class="small muted">Trade-offs, planning</div></div><button class="btn-text btn">Review</button></div>
+<div class="story"><div><b>Mentored two junior engineers</b><div class="small muted">Leadership, teamwork</div></div><button class="btn-text btn">Review</button></div>
+</div></section>
+</div>
+<div class="actions"><a class="btn btn-text" href="onboarding-goal.html">Back</a><div class="row gap-12"><span class="small muted">You can change this later in Resumes and jobs.</span><a class="btn btn-primary" href="onboarding-job.html">Looks right, continue</a></div></div>
+</main>
+
+</body>
+</html>

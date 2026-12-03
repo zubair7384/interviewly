@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Home</title>
+<link rel="stylesheet" href="assets/styles.css">
+<style>
+.next{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);background:var(--surface);border:1px solid var(--line);border-radius:var(--r-panel);overflow:hidden;margin-bottom:20px}
+.next-main{padding:24px 26px;background:var(--ink) var(--jaali);color:#fff;display:flex;flex-direction:column;gap:14px}
+.next-main .when{color:#C9CDE3}
+.countdown{display:flex;align-items:baseline;gap:8px}.countdown .num{font-size:48px;line-height:1;color:#fff}
+.prep{padding:22px 24px}
+.prep li{list-style:none;display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line-soft)}
+.prep li:first-child{border-top:0}
+.tick{width:20px;height:20px;border-radius:50%;border:1.5px solid var(--line-strong);flex:none;display:grid;place-items:center;margin-top:1px}
+.tick.on{background:var(--leaf);border-color:var(--leaf);color:#fff}
+.score-cell{display:flex;align-items:center;gap:10px}.score-cell .bar{width:72px}
+@media(max-width:900px){.next{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="mark" viewBox="0 0 24 24"><g fill="#fff"><rect x="5.5" y="5.5" width="13" height="13"/><rect x="5.5" y="5.5" width="13" height="13" transform="rotate(45 12 12)"/></g><rect x="9.6" y="9.6" width="4.8" height="4.8" fill="#F3B62D"/></symbol>
+<symbol id="eyeoff" viewBox="0 0 24 24"><path d="M3 3l18 18"/><path d="M10.6 5.1A10.5 10.5 0 0 1 12 5c5 0 8.5 4.5 9.5 7a13 13 0 0 1-2.7 3.9M6.4 6.4C4.4 7.8 3 9.9 2.5 12c1 2.5 4.5 7 9.5 7a9.7 9.7 0 0 0 5.3-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></symbol>
+<symbol id="home" viewBox="0 0 24 24"><path d="M4 11l8-6 8 6v8a1 1 0 0 1-1 1h-4v-5H9v5H5a1 1 0 0 1-1-1z"/></symbol>
+<symbol id="mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+<symbol id="speaker" viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></symbol>
+<symbol id="doc" viewBox="0 0 24 24"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></symbol>
+<symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+<symbol id="card" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/></symbol>
+<symbol id="gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></symbol>
+<symbol id="play" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l6-3.5z"/></symbol>
+<symbol id="check" viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></symbol>
+<symbol id="lattice" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10"/><rect x="7" y="7" width="10" height="10" transform="rotate(45 12 12)"/></symbol>
+<symbol id="alert" viewBox="0 0 24 24"><path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17h.01"/></symbol>
+<symbol id="upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></symbol>
+<symbol id="search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></symbol>
+<symbol id="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+<symbol id="users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/></symbol>
+<symbol id="chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol>
+<symbol id="route" viewBox="0 0 24 24"><circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h7a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h7"/></symbol>
+<symbol id="flag" viewBox="0 0 24 24"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></symbol>
+<symbol id="download" viewBox="0 0 24 24"><path d="M12 4v12M7 11l5 5 5-5M4 20h16"/></symbol>
+<symbol id="google" viewBox="0 0 24 24"><path d="M21 12.2c0-.7-.1-1.3-.2-1.9H12v3.6h5.1a4.4 4.4 0 0 1-1.9 2.9v2.4h3.1c1.8-1.7 2.7-4.1 2.7-7z" fill="#4285F4" stroke="none"/><path d="M12 21.5c2.6 0 4.7-.9 6.3-2.3l-3.1-2.4c-.9.6-2 .9-3.2.9-2.5 0-4.6-1.7-5.3-3.9H3.5v2.5A9.5 9.5 0 0 0 12 21.5z" fill="#34A853" stroke="none"/><path d="M6.7 13.8a5.7 5.7 0 0 1 0-3.6V7.7H3.5a9.5 9.5 0 0 0 0 8.6z" fill="#FBBC05" stroke="none"/><path d="M12 6.3c1.4 0 2.6.5 3.6 1.4l2.7-2.7A9.5 9.5 0 0 0 3.5 7.7l3.2 2.5C7.4 8 9.5 6.3 12 6.3z" fill="#EA4335" stroke="none"/></symbol>
+</defs></svg>
+<div class="app"><aside class="side"><a class="brand" href="index.html"><span class="mark"><svg aria-hidden="true"><use href="#mark"/></svg></span>Interviewly</a><a class="nav" href="dashboard.html" aria-current=page><svg class="i" aria-hidden="true"><use href="#home"/></svg><span class="label">Home</span></a><a class="nav" href="mock.html"><svg class="i" aria-hidden="true"><use href="#play"/></svg><span class="label">Practice</span></a><a class="nav" href="history.html"><svg class="i" aria-hidden="true"><use href="#clock"/></svg><span class="label">History</span></a><a class="nav" href="resumes.html"><svg class="i" aria-hidden="true"><use href="#doc"/></svg><span class="label">Resumes and jobs</span></a><a class="nav" href="billing.html"><svg class="i" aria-hidden="true"><use href="#card"/></svg><span class="label">Plan and billing</span></a><a class="nav" href="settings.html"><svg class="i" aria-hidden="true"><use href="#gear"/></svg><span class="label">Settings</span></a><div class="spacer"></div><div class="meter-mini"><div class="row between small"><span class="muted">Live hours left</span><b>6 h 40 m</b></div><div class="bar" style="margin:8px 0 6px"><b style="width:44%"></b></div><span class="small muted">of 15 h on Pro, renews 28 Dec</span></div></aside><main class="main">
+<div class="page-head"><div><h1 class="title">Good afternoon, Sara</h1><p>Two practice sessions before Thursday will make the biggest difference.</p></div><a class="btn btn-quiet" href="#"><svg class="i" aria-hidden="true"><use href="#download"/></svg>Get the desktop app</a></div>
+<section class="next">
+<div class="next-main"><span class="small" style="color:#C9CDE3">Next interview</span><h2 class="display-l" style="font-size:30px">Northwind Labs, Senior Frontend Engineer</h2><p class="when">Thursday 5 December, 3:00 pm, with Hamza Rauf</p><div class="countdown"><span class="num">2</span><span>days to go</span></div><div class="row gap-12 wrap"><a class="btn btn-primary" style="background:#fff;color:var(--ink)" href="mock.html"><svg class="i" aria-hidden="true"><use href="#play"/></svg>Practise for this job</a><a class="btn" style="color:#fff;border-color:rgba(255,255,255,.3)" href="resumes.html">View job notes</a></div></div>
+<div class="prep"><h3 class="h3" style="margin-bottom:6px">Prep checklist</h3>
+<ul><li><span class="tick on"><svg class="i i-sm" aria-hidden="true"><use href="#check"/></svg></span><div><b>Job description added</b><div class="small muted">12 skills matched to your resume</div></div></li>
+<li><span class="tick on"><svg class="i i-sm" aria-hidden="true"><use href="#check"/></svg></span><div><b>First mock interview</b><div class="small muted">Scored 82 today</div></div></li>
+<li><span class="tick"></span><div><b>Second mock, technical focus</b><div class="small muted">Your weakest area last time</div></div></li>
+<li><span class="tick"></span><div><b>Audio and screen-share test</b><div class="small muted">Run it on the laptop you'll use</div></div></li></ul></div>
+</section>
+<div class="figures" style="margin-bottom:20px">
+<div><small>Live hours left</small><div class="num">6 h 40 m</div><small>of 15 h, renews 28 December</small></div>
+<div><small>Mock interviews</small><div class="num">12 of 40</div><small>used this month</small></div>
+<div><small>Average score</small><div class="num">78</div><small style="color:var(--leaf)">Up 9 in two weeks</small></div>
+<div><small>Answer speed</small><div class="num">1.4 s</div><small>median, question to first words</small></div>
+</div>
+<section class="panel"><div class="panel-head"><h2 class="h3">Recent sessions</h2><a href="history.html" class="small">See all history</a></div>
+<div class="table-wrap"><table><thead><tr><th>Session</th><th>Type</th><th>When</th><th>Length</th><th>Score</th></tr></thead><tbody>
+<tr><td><div class="strong"><a href="report.html">Northwind Labs, Senior Frontend</a></div><div class="sub">6 questions</div></td><td><span class="tag tag-plain">Mock</span></td><td>Today, 2:10 pm</td><td>21 min</td><td><div class="score-cell"><b>82</b><div class="bar"><b style="width:82%"></b></div></div></td></tr>
+<tr><td><div class="strong"><a href="report.html">Orbit Health, Frontend Engineer</a></div><div class="sub">Live interview</div></td><td><span class="tag tag-indigo">Live</span></td><td>Monday, 11:00 am</td><td>47 min</td><td><div class="score-cell"><b>76</b><div class="bar"><b style="width:76%"></b></div></div></td></tr>
+<tr><td><div class="strong"><a href="report.html">Behavioral warm-up</a></div><div class="sub">5 questions</div></td><td><span class="tag tag-plain">Mock</span></td><td>Saturday, 8:30 pm</td><td>18 min</td><td><div class="score-cell"><b>71</b><div class="bar"><b style="width:71%"></b></div></div></td></tr>
+</tbody></table></div></section></main></div>
+
+</body>
+</html>
