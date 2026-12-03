@@ -32,6 +32,8 @@ test('capture main pages', async ({ page }) => {
   await page.screenshot({ path: `${dir}/resumes.png`, fullPage: true });
   await page.goto('/app/settings');
   await page.screenshot({ path: `${dir}/settings.png`, fullPage: true });
+  await page.goto('/app/billing');
+  await page.screenshot({ path: `${dir}/billing.png`, fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/app');
   await page.screenshot({ path: `${dir}/dashboard-phone.png`, fullPage: true });

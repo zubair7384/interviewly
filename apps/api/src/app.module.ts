@@ -7,6 +7,7 @@ import { AuthModule } from './auth/auth.module';
 import { UsersModule } from './users/users.module';
 import { SessionsModule } from './sessions/sessions.module';
 import { AiModule } from './ai/ai.module';
+import { BillingModule } from './billing/billing.module';
 
 @Module({
   imports: [
@@ -15,6 +16,7 @@ import { AiModule } from './ai/ai.module';
     PlatformModule,
     AuthModule,
     UsersModule,
+    BillingModule,
     AiModule,
     SessionsModule,
   ],

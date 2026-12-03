@@ -1,5 +1,5 @@
 // Icon set from the milestone 3 prototype, as one hidden SVG sprite plus a small component.
-export type IconName = 'mark' | 'eyeoff' | 'home' | 'mic' | 'doc' | 'clock' | 'gear' | 'check' | 'alert' | 'upload' | 'download' | 'flag' | 'chev';
+export type IconName = 'mark' | 'eyeoff' | 'home' | 'mic' | 'doc' | 'clock' | 'gear' | 'check' | 'alert' | 'upload' | 'download' | 'flag' | 'chev' | 'card';
 
 export function IconSprite() {
   return (
@@ -18,6 +18,7 @@ export function IconSprite() {
         <symbol id="download" viewBox="0 0 24 24"><path d="M12 4v12M7 11l5 5 5-5M4 20h16" /></symbol>
         <symbol id="flag" viewBox="0 0 24 24"><path d="M5 21V4M5 4h11l-2 4 2 4H5" /></symbol>
         <symbol id="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6" /></symbol>
+        <symbol id="card" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 10h18" /></symbol>
       </defs>
     </svg>
   );

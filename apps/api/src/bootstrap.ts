@@ -14,7 +14,8 @@ export async function createApp(opts: { logger?: false } = {}) {
   const app = await NestFactory.create<NestFastifyApplication>(
     AppModule,
     new FastifyAdapter({ trustProxy: cfg.TRUST_PROXY.split(',').map((x) => x.trim()).filter(Boolean), bodyLimit: 1_048_576 }),
-    { logger: opts.logger ?? ['error', 'warn', 'log'] },
+    // rawBody: webhook signatures are checked over the exact bytes received.
+    { logger: opts.logger ?? ['error', 'warn', 'log'], rawBody: true },
   );
   app.setGlobalPrefix('v1', { exclude: [{ path: 'health', method: RequestMethod.GET }, { path: 'ready', method: RequestMethod.GET }] });
   app.enableCors({ origin: cfg.corsOrigins, credentials: false });

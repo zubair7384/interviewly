@@ -13,3 +13,12 @@ export const STATUS_LABEL: Record<string, string> = { CREATED: 'Not started', AC
 export const DOC_STATUS: Record<string, [string, string]> = {
   PROCESSING: ['Reading', 'tag-marigold'], READY: ['Ready', 'tag-leaf'], FAILED: ['Could not read', 'tag-madder'], UPLOADED: ['Waiting', 'tag-plain'],
 };
+
+export function hours(seconds: number) {
+  const neg = seconds < 0, s = Math.abs(seconds);
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
+  const text = h ? (m ? `${h} h ${m} min` : `${h} h`) : `${m} min`;
+  return neg ? `minus ${text}` : text;
+}
+
+export const rupees = (minor: number, currency = 'PKR') => `${currency === 'PKR' ? 'Rs' : currency} ${(minor / 100).toLocaleString('en-PK')}`;

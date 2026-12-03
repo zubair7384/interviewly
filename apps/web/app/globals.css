@@ -259,3 +259,8 @@ button:disabled { opacity: .6; cursor: default; }
   .main { padding: 20px 16px 40px; }
   .two-col { grid-template-columns: 1fr; }
 }
+.plans-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; padding: 16px 20px 20px; }
+.plan-card { border: 1px solid var(--line); border-radius: var(--r-panel); padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+.plan-card .price { font-size: 14px; color: var(--ink-3); }
+.plan-card .price .num { font-size: 22px; color: var(--ink); }
+.figures { margin-bottom: 4px; }

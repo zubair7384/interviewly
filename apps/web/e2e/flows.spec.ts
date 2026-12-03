@@ -270,3 +270,43 @@ test('security headers are set and tokens are not readable by page scripts', asy
   const cookies = await page.context().cookies();
   expect(cookies.filter((c) => c.name.startsWith('iv_')).every((c) => c.httpOnly && c.sameSite === 'Lax')).toBe(true);
 });
+
+test('billing: buy an hour pack on the hosted checkout, see the hours, request a refund; a declined card charges nothing', async ({ page }) => {
+  const email = newEmail();
+  await signUpAndVerify(page, email);
+  await signIn(page, email);
+  await page.getByRole('link', { name: 'Hours and billing' }).click();
+  await expect(page.getByTestId('balance')).toHaveText('20 min'); // free trial
+  await page.getByRole('button', { name: 'Buy Hour pack, 3 h' }).click();
+  await expect(page.getByRole('heading', { name: 'Test payment' })).toBeVisible();
+  await expect(page.getByText('PKR 2,000')).toBeVisible();
+  await page.getByRole('button', { name: 'Pay' }).click();
+  await page.waitForURL(/\/app\/billing\?checkout=done/);
+  await expect(page.getByText('Payment confirmed. Your hours are ready.')).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByTestId('balance')).toHaveText('3 h 20 min');
+
+  await page.getByRole('button', { name: 'Request refund' }).click();
+  await expect(page.getByText('Refund requested.')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Buy Hour pack, 10 h' }).click();
+  await page.getByRole('button', { name: 'Decline card' }).click();
+  await page.waitForURL(/checkout=canceled/);
+  await expect(page.getByText('The payment was not completed. Nothing was charged.')).toBeVisible();
+});
+
+test('billing: subscribe to Pro, then cancel in one click', async ({ page }) => {
+  const email = newEmail();
+  await signUpAndVerify(page, email);
+  await signIn(page, email);
+  await page.goto('/app/billing');
+  await page.getByRole('button', { name: 'Choose Pro' }).click();
+  await page.getByRole('button', { name: 'Pay' }).click();
+  await page.waitForURL(/checkout=done/);
+  await expect(page.getByText('Payment confirmed. Your hours are ready.')).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByRole('region', { name: 'Your plan' })).toContainText('Pro: 15 h a month');
+  await page.getByRole('button', { name: 'Cancel plan' }).click();
+  await expect(page.getByText('Canceled. Your hours stay usable until they expire.')).toBeVisible();
+  await page.reload();
+  await expect(page.getByText('Canceled. Your hours stay usable until they expire.')).toBeVisible();
+  await expect(page.getByText(/^Ends /)).toBeVisible();
+});

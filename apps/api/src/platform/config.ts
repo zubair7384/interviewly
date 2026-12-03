@@ -17,6 +17,11 @@ const EnvSchema = z.object({
   TRUST_PROXY: z.string().default('loopback,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16'),
   /** "1" turns rate limits off. Development only (browser tests send everything from one address); refused in production. */
   THROTTLE_DISABLED: z.enum(['0', '1']).default('0'),
+  /** Payments (milestone 11). "simulated" is a test gateway inside the API; Safepay once the merchant account is approved. */
+  PAYMENT_PROVIDER: z.enum(['simulated', 'safepay']).default('simulated'),
+  SIMULATED_GATEWAY_SECRET: z.string().default('development-only-simulated-gateway-secret'),
+  /** Public base URL of this API, for links the browser opens (the simulated checkout page). */
+  PUBLIC_API_URL: z.string().url().optional(),
   /** Redis for shared state across API instances (tickets now; rate limits and jobs later). Empty = in memory, one instance only. */
   REDIS_URL: z.string().default(''),
   /** Public WebSocket base for desktop clients, for example wss://api.example.com. Defaults to this server. */

@@ -85,6 +85,7 @@ export const ErrorCode = {
   SUSPENDED: 'ACCOUNT_SUSPENDED',
   SESSION_ENDED: 'SESSION_ENDED',
   SESSION_LIVE: 'SESSION_LIVE',
+  NO_HOURS: 'NO_HOURS',
 } as const;
 export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];
 export * from './realtime';

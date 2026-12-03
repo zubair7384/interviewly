@@ -15,6 +15,10 @@ const heard = new TextStreamer($('#heard'), { minCharsPerFrame: 2, catchUp: 0.3 
 let session: SessionStateInfo = { state: 'idle', paused: false, sessionId: null };
 let micWarning = '';
 let currentAnswer: string | null = null;
+function showLeft(seconds: number) {
+  const m = Math.max(0, Math.floor(seconds / 60));
+  $('#metric').textContent = m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min left` : `${m} min left`;
+}
 
 function applySettings(s: LocalSettings) { document.documentElement.style.setProperty('--fs', `${s.overlayFontSize}px`); }
 function banner(msg: string) { const b = $('#banner'); b.hidden = !msg; b.textContent = msg; }
@@ -94,8 +98,22 @@ function onEvent(m: { type: string; data: any }) {
     case 'error':
       banner(d.message);
       break;
+    case 'session.ready':
+      if (typeof d.remainingSeconds === 'number') showLeft(d.remainingSeconds);
+      break;
+    case 'usage.update':
+      showLeft(d.remainingSeconds);
+      break;
+    case 'usage.warning':
+      showLeft(d.remainingSeconds);
+      banner(`${Math.ceil(d.remainingSeconds / 60)} minutes of live time left.`);
+      break;
+    case 'usage.grace':
+      banner(`Your hours have run out. This session can continue for ${Math.ceil(d.graceSeconds / 60)} more minutes.`);
+      break;
     case 'session.ended':
-      question.reset(); heard.reset(); answer.reset(); banner('');
+      question.reset(); heard.reset(); answer.reset();
+      banner(d.reason === 'QUOTA' ? 'The session ended because your hours ran out. Buy more on the website to continue.' : '');
       break;
   }
 }

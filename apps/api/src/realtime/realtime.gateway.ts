@@ -10,6 +10,7 @@ import { PrismaService } from '../platform/prisma.service';
 import { encrypt } from '../platform/crypto';
 import { SpeechService } from '../speech/speech.service';
 import { AnswerService } from '../ai/answer.service';
+import { BillingService } from '../billing/billing.service';
 import { LiveSession, type AnswerChunk, type EndReason } from './live-session';
 import { costUsd } from '../ai/router';
 import type { QuestionType } from './question-detector';
@@ -41,6 +42,7 @@ export class RealtimeGateway implements OnApplicationBootstrap, OnApplicationShu
     private readonly speech: SpeechService,
     private readonly registry: SessionRegistry,
     private readonly answers: AnswerService,
+    private readonly billing: BillingService,
   ) {}
 
   onApplicationBootstrap() {
@@ -108,7 +110,9 @@ export class RealtimeGateway implements OnApplicationBootstrap, OnApplicationShu
       setStatus: async (status) => { await db.interviewSession.updateMany({ where: { id: sessionId, status: { in: ['ACTIVE', 'PAUSED'] } }, data: { status } }); },
       finish: async (billableSeconds: number, reason: EndReason) => {
         await db.interviewSession.updateMany({ where: { id: sessionId, status: { notIn: ['ENDED', 'FAILED'] } }, data: { status: reason === 'ERROR' ? 'FAILED' : 'ENDED', endedAt: new Date(), billableSeconds } });
+        await this.billing.recordUsage(userId, sessionId, billableSeconds);
       },
+      balance: () => this.billing.spendable(userId),
       classify: (text) => this.answers.classify(text, { userId, sessionId }),
       answer: (o) => this.answerStream(sessionId, o),
       saveAnswer: async (a) => {

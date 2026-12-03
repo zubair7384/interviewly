@@ -122,3 +122,33 @@ describe('answers', () => {
     await live.end('USER');
   });
 });
+
+describe('hours during a session', () => {
+  afterEach(() => jest.useRealTimers());
+  test('warnings at 10 and 2 minutes, then grace, then the session ends after 10 grace minutes', async () => {
+    jest.useFakeTimers({ now: new Date('2027-01-01T10:00:00Z'), doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
+    let finished: string | null = null;
+    const live = new LiveSession('00000000-0000-0000-0000-000000000003', 'u3', 0, {
+      openSpeech: () => ({ start: async () => undefined, send: () => undefined, end: async () => undefined }) as any,
+      saveUtterance: async () => undefined, markActive: async () => undefined, setStatus: async () => undefined,
+      finish: async (_s, reason) => { finished = reason; }, balance: async () => 660, onClosed: () => undefined, log: () => undefined,
+    });
+    const ws = new FakeSocket();
+    live.attach(ws as any);
+    ws.emit('message', Buffer.from(JSON.stringify({ type: 'session.start', data: { clientVersion: 't', platform: 'MACOS', sttMode: 'CLOUD' } })), false);
+    await Promise.resolve(); await Promise.resolve(); await Promise.resolve();
+    expect(ws.sent.find((m) => m.type === 'session.ready').data.remainingSeconds).toBe(660);
+    const types = () => ws.sent.filter((m) => m.type.startsWith('usage.')).map((m) => `${m.type}:${m.data.remainingSeconds ?? m.data.graceSeconds}`);
+    await jest.advanceTimersByTimeAsync(61_000);   // 10 minutes left
+    expect(types()).toContain('usage.warning:600');
+    await jest.advanceTimersByTimeAsync(480_000);  // 2 minutes left
+    expect(types()).toContain('usage.warning:120');
+    await jest.advanceTimersByTimeAsync(120_000);  // 0 left
+    expect(types().some((t) => t.startsWith('usage.grace:'))).toBe(true);
+    expect(finished).toBeNull();
+    await jest.advanceTimersByTimeAsync(601_000);  // grace used up
+    expect(finished).toBe('QUOTA');
+    expect(ws.sent.find((m) => m.type === 'session.ended')?.data.reason).toBe('QUOTA');
+    expect(types().filter((t) => t.startsWith('usage.warning'))).toHaveLength(2);
+  });
+});

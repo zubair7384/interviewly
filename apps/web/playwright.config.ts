@@ -29,7 +29,7 @@ export default defineConfig({
         JWT_SECRET: 'web-e2e-secret-that-is-long-enough-1234567890', DATA_KEY: Buffer.alloc(32, 5).toString('base64'),
         WEB_URL: `http://127.0.0.1:${WEB_PORT}`, CORS_ORIGINS: `http://127.0.0.1:${WEB_PORT}`,
         SPEECH_PROVIDERS: 'fake', AI_FAKE: '1', ANTHROPIC_API_KEY: '', OPENAI_API_KEY: '', GEMINI_API_KEY: '', REDIS_URL: '',
-        DEV_MAIL_DIR: mailDir, THROTTLE_DISABLED: '1',
+        DEV_MAIL_DIR: mailDir, THROTTLE_DISABLED: '1', PAYMENT_PROVIDER: 'simulated', PUBLIC_API_URL: `http://127.0.0.1:${API_PORT}`,
       },
     },
     {

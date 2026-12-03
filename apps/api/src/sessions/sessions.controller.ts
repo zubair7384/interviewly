@@ -7,6 +7,7 @@ import { decrypt, sha256 } from '../platform/crypto';
 import { AuthGuard, CurrentUser, type AuthUser } from '../auth/auth.guard';
 import { TicketStore } from '../realtime/tickets';
 import { REALTIME_PATH, SessionRegistry } from '../realtime/realtime.gateway';
+import { BillingService } from '../billing/billing.service';
 
 const publicSession = (s: { id: string; mode: string; company: string | null; role: string | null; language: string; status: string; sttProvider: string | null; startedAt: Date | null; endedAt: Date | null; billableSeconds: number; createdAt: Date }) => ({
   id: s.id, mode: s.mode, company: s.company, role: s.role, language: s.language, status: s.status, sttProvider: s.sttProvider,
@@ -21,6 +22,7 @@ export class SessionsController {
     private readonly db: PrismaService,
     private readonly tickets: TicketStore,
     private readonly registry: SessionRegistry,
+    private readonly billing: BillingService,
   ) {}
 
   private wsUrl(req: { headers: Record<string, string | string[] | undefined> }) {
@@ -33,6 +35,8 @@ export class SessionsController {
   @HttpCode(201)
   async create(@CurrentUser() u: AuthUser, @Body() body: unknown, @Req() req: any) {
     const d = parse(CreateSessionRequest, body);
+    await this.billing.ensureTrial(u.id);
+    if ((await this.billing.spendable(u.id)) <= 0) throw new AppError(402, ErrorCode.NO_HOURS, 'You have no live hours left. Buy an hour pack or choose a plan to continue.');
     for (const [docId, kind] of [[d.resumeId, 'RESUME'], [d.jobId, 'JOB_DESCRIPTION']] as const) {
       if (!docId) continue;
       const doc = await this.db.document.findUnique({ where: { id: docId }, select: { userId: true, kind: true, deletedAt: true } });

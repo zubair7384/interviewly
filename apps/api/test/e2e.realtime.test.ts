@@ -116,7 +116,7 @@ test('live session: transcripts, question detection, encrypted storage, metering
   const row = await db.interviewSession.findUniqueOrThrow({ where: { id: session.id } });
   expect(row).toMatchObject({ status: 'ENDED', sttProvider: 'fake' });
   expect(row.startedAt).not.toBeNull();
-  expect(row.billableSeconds).toBe(15);
+  expect(row.billableSeconds).toBe(60); // billed per started minute
   const utts = await db.utterance.findMany({ where: { sessionId: session.id }, orderBy: { seq: 'asc' } });
   expect(utts.map((u) => [u.seq, u.speaker, u.isQuestion])).toEqual([[1, 'INTERVIEWER', true], [2, 'INTERVIEWER', false], [3, 'CANDIDATE', false]]);
   expect(Buffer.from(utts[0].textEnc).toString('utf8')).not.toContain('production incident');

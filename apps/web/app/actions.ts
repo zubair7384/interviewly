@@ -115,3 +115,19 @@ export async function deleteDocument(f: FormData) {
   await api(`/v1/documents/${encodeURIComponent(str(f, 'id'))}`, { method: 'DELETE' });
   revalidatePath('/app', 'layout');
 }
+
+export async function startCheckout(f: FormData) {
+  const r = await api<{ checkoutUrl: string }>('/v1/billing/checkout', { body: { planCode: str(f, 'plan') } });
+  // Only the configured gateway's hosted page (or the simulated one on the API) is a valid destination.
+  const url = new URL(r.checkoutUrl);
+  if (!['https:', 'http:'].includes(url.protocol)) throw new Error('Unexpected checkout address.');
+  redirect(r.checkoutUrl);
+}
+
+export async function cancelPlan(_: FormState): Promise<FormState> {
+  try { await api('/v1/billing/cancel', { body: {} }); revalidatePath('/app/billing'); return { ok: true, message: 'Your plan will end at the end of this period.' }; } catch (e) { return fail(e); }
+}
+
+export async function requestRefund(_: FormState, f: FormData): Promise<FormState> {
+  try { await api('/v1/billing/refund', { body: { paymentId: str(f, 'paymentId') } }); revalidatePath('/app/billing'); return { ok: true, message: 'Refund requested. It usually completes within a few minutes.' }; } catch (e) { return fail(e); }
+}

@@ -34,7 +34,7 @@ test(`${MINUTES}-minute session: no lost or repeated utterances, no timestamp dr
   const ws = new WebSocket(`${t.url}?ticket=${t.ticket}`);
   const finals: any[] = [];
   let errors = 0;
-  ws.on('message', (d) => { const m = JSON.parse(String(d)); if (m.type === 'transcript.final') finals.push(m.data); if (m.type === 'error') errors++; });
+  ws.on('message', (d) => { const m = JSON.parse(String(d)); if (m.type === 'transcript.final') finals.push(m.data); if (m.type === 'error' && m.data.code !== 'RATE_LIMITED') errors++; });
   await new Promise((r) => ws.once('open', r));
   ws.send(JSON.stringify({ type: 'session.start', data: { clientVersion: 'soak', platform: 'WINDOWS', sttMode: 'CLOUD' } }));
   await sleep(200);

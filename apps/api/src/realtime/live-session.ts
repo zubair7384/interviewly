@@ -20,6 +20,8 @@ export interface LiveSessionDeps {
   /** Streams a suggested answer (milestone 9). */
   answer?(o: { question: string; type: string; recent: { speaker: string; text: string }[]; style?: AnswerStyle; signal: AbortSignal }): AsyncIterable<AnswerChunk>;
   saveAnswer?(a: SavedAnswer): Promise<void>;
+  /** Seconds left on the user's hour balance when the session starts (milestone 11). */
+  balance?(): Promise<number>;
   onClosed(): void;
   log(msg: string): void;
 }
@@ -80,15 +82,22 @@ export class LiveSession {
   private running: RunningAnswer | null = null;
   private lastAnswer: { id: string; question: string; type: string; seq: number | null } | null = null;
   private answerStarts: number[] = [];
+  private limitNoticeAt = 0;
   /** Answers start automatically when a question is detected; the app can still ask manually. */
   autoAnswer = true;
+  /** Balance when metering began, and which usage notices have been sent. */
+  private balanceAtStart: number | null = null;
+  private usageTimer: NodeJS.Timeout | null = null;
+  private usageSent = { w10: false, w2: false, grace: false, lastUpdate: 0 };
+  static readonly GRACE_SECONDS = 600;
 
   constructor(readonly sessionId: string, readonly userId: string, initialUtteranceSeq: number, private readonly deps: LiveSessionDeps, private readonly maxAudioAheadMs = 5000) {
     this.utteranceSeq = initialUtteranceSeq;
   }
 
   get isEnded() { return this.ended; }
-  get billableSeconds() { return Math.ceil(this.meteredMs() / 15_000) * 15; }
+  /** Metered per second, billed per started minute (plan section 9). */
+  get billableSeconds() { return Math.ceil(this.meteredMs() / 60_000) * 60; }
   private meteredMs() { return this.activeMs + (this.meterFrom ? Date.now() - this.meterFrom : 0); }
 
   // ------------------------------------------------------------ socket lifecycle
@@ -180,8 +189,13 @@ export class LiveSession {
       for (const e of this.outbox) if (e.seq > lastServerSeq && ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(e));
     }
     await this.deps.markActive(this.lastProvider);
+    if (this.deps.balance && this.balanceAtStart === null) this.balanceAtStart = await this.deps.balance().catch(() => null);
     if (!this.paused) this.startMeter();
-    this.send('session.ready', { remainingSeconds: null, limits: LIMITS, config: { sampleRate: 16_000, maxFrameMs: 100 }, resumed: lastServerSeq !== undefined });
+    this.send('session.ready', { remainingSeconds: this.remainingSeconds(), limits: LIMITS, config: { sampleRate: 16_000, maxFrameMs: 100 }, resumed: lastServerSeq !== undefined });
+    if (this.balanceAtStart !== null && !this.usageTimer) {
+      this.usageTimer = setInterval(() => this.checkUsage(), 1000);
+      this.usageTimer.unref();
+    }
   }
 
   private onAudio(buf: Buffer) {
@@ -273,7 +287,11 @@ export class LiveSession {
     const now = Date.now();
     this.answerStarts = this.answerStarts.filter((t) => now - t < HOUR_MS);
     if (this.answerStarts.length >= LIMITS.answersPerHour) {
-      this.send('error', { code: 'RATE_LIMITED', message: `You have reached ${LIMITS.answersPerHour} answers in the last hour.`, retryable: true });
+      // Manual requests are told every time; automatic answers send one notice per hour, not one per question.
+      if (o.manual || now - this.limitNoticeAt > HOUR_MS) {
+        this.limitNoticeAt = now;
+        this.send('error', { code: 'RATE_LIMITED', message: `You have reached ${LIMITS.answersPerHour} answers in the last hour.`, retryable: true });
+      }
       return;
     }
     if (this.running) this.cancelAnswer('replaced');
@@ -331,11 +349,27 @@ export class LiveSession {
       .catch((e) => this.deps.log(`saving answer failed: ${(e as Error).message}`));
   }
 
+  // ------------------------------------------------------------ hours
+  remainingSeconds() { return this.balanceAtStart === null ? null : Math.floor(this.balanceAtStart - this.meteredMs() / 1000); }
+
+  /** Warnings at 10 and 2 minutes, then up to 10 grace minutes; never cuts off mid-answer before grace ends. */
+  checkUsage() {
+    const left = this.remainingSeconds();
+    if (left === null || this.ended) return;
+    const now = Date.now();
+    if (now - this.usageSent.lastUpdate >= 60_000) { this.usageSent.lastUpdate = now; this.send('usage.update', { remainingSeconds: Math.max(0, left) }); }
+    if (left <= 600 && left > 120 && !this.usageSent.w10) { this.usageSent.w10 = true; this.send('usage.warning', { remainingSeconds: left }); }
+    if (left <= 120 && left > 0 && !this.usageSent.w2) { this.usageSent.w2 = true; this.usageSent.w10 = true; this.send('usage.warning', { remainingSeconds: left }); }
+    if (left <= 0 && !this.usageSent.grace) { this.usageSent.grace = true; this.send('usage.grace', { graceSeconds: LiveSession.GRACE_SECONDS + left }); }
+    if (left <= -LiveSession.GRACE_SECONDS && !this.running) void this.end('QUOTA');
+  }
+
   // ------------------------------------------------------------ end
   async end(reason: EndReason, notify = true) {
     if (this.ended) return;
     this.cancelAnswer('ended');
     this.ended = true;
+    if (this.usageTimer) clearInterval(this.usageTimer);
     this.stopMeter();
     if (this.disconnectTimer) clearTimeout(this.disconnectTimer);
     if (this.startTimer) clearTimeout(this.startTimer);

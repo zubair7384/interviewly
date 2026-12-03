@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { api, currentUser } from '@/lib/api';
-import { duration, STATUS_LABEL, when } from '@/lib/format';
+import { duration, hours, STATUS_LABEL, when } from '@/lib/format';
 import { Icon } from '@/components/icons';
 
 export const metadata: Metadata = { title: 'Home' };
@@ -10,11 +10,12 @@ interface Doc { id: string; kind: string; status: string }
 interface Device { id: string }
 
 export default async function Dashboard() {
-  const [user, sessions, docs, devices] = await Promise.all([
+  const [user, sessions, docs, devices, billing] = await Promise.all([
     currentUser(),
     api<{ items: Session[] }>('/v1/sessions?limit=5'),
     api<{ items: Doc[] }>('/v1/documents'),
     api<Device[]>('/v1/me/devices').catch(() => [] as Device[]),
+    api<{ balanceSeconds: number }>('/v1/billing/summary').catch(() => null),
   ]);
   const hasResume = docs.items.some((d) => d.kind === 'RESUME' && d.status === 'READY');
   const hasJob = docs.items.some((d) => d.kind === 'JOB_DESCRIPTION' && d.status === 'READY');
@@ -34,6 +35,7 @@ export default async function Dashboard() {
         <div><h1 className="title">{first ? `Welcome, ${first}` : 'Welcome'}</h1><p>{remaining ? `${remaining} of 4 setup steps left before your interview.` : 'You are ready. Good luck in the interview.'}</p></div>
         <a className="btn btn-quiet" href="/download"><Icon name="download" />Desktop app</a>
       </div>
+      {billing ? <p className="small"><a href="/app/billing">{hours(billing.balanceSeconds)} of live time left</a></p> : null}
 
       <section className="panel" style={{ marginBottom: 20 }} aria-labelledby="setup-h">
         <div className="panel-head"><h2 className="h3" id="setup-h">Get ready</h2></div>
