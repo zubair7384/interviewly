@@ -17,13 +17,20 @@ html, body { height: 100%; background: var(--ink); color: var(--text); font-size
 .time { font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
 .body { flex: 1; overflow: auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
 .banner { padding: 10px 12px; border-radius: 8px; background: rgba(245,160,151,.12); border: 1px solid rgba(245,160,151,.3); color: var(--bad); font-size: 13.5px; }
-.question { color: var(--muted); font-size: 14px; }
-.question strong { color: var(--text); font-weight: 600; }
+.question { color: var(--text); font-size: 14.5px; font-weight: 600; line-height: 1.45; min-height: 1.45em; }
+.question:empty::before { content: "Start a session, then the interviewer's questions appear here."; color: var(--muted); font-weight: 400; }
 .answer .headline { font-size: 17px; font-weight: 600; line-height: 1.45; }
 .answer ul { list-style: none; display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
 .answer li { padding-left: 14px; position: relative; color: #DADDEB; font-size: 14.5px; }
 .answer li::before { content: ""; position: absolute; left: 0; top: .65em; width: 5px; height: 5px; border-radius: 50%; background: var(--marigold); }
+.answer .para { margin-top: 6px; color: #DADDEB; font-size: 14.5px; }
 .partial { color: var(--muted); font-size: 13px; font-style: normal; min-height: 1.5em; }
+/* Streaming: each revealed piece fades and rises slightly; the caret blinks until the text is done. */
+.tok.fade { animation: tok-in 260ms cubic-bezier(.2, 0, 0, 1) both; }
+@keyframes tok-in { from { opacity: 0; filter: blur(2px); transform: translateY(2px); } to { opacity: 1; filter: none; transform: none; } }
+.tok { display: inline; }
+.caret { display: inline-block; width: 2px; height: 1.05em; margin-left: 2px; vertical-align: -0.16em; background: var(--marigold); border-radius: 1px; animation: caret-blink 1s steps(2, start) infinite; }
+@keyframes caret-blink { to { visibility: hidden; } }
 .meters { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 8px 16px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
 .meter { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: center; }
 .bar { height: 5px; background: rgba(255,255,255,.08); border-radius: 999px; overflow: hidden; }
@@ -34,4 +41,4 @@ button:first-child { background: var(--indigo); border-color: var(--indigo); }
 button:disabled { opacity: .45; cursor: default; }
 button:focus-visible { outline: 3px solid #B9C0F2; outline-offset: 2px; }
 .metric { margin-left: auto; font-size: 12px; color: var(--muted); }
-@media (prefers-reduced-motion: reduce) { .bar b { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .bar b { transition: none; } .tok.fade, .caret { animation: none; } }

@@ -1,0 +1,21 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "dist",
+    "types": [
+      "node",
+      "jest"
+    ],
+    "paths": {
+      "@interviewly/contracts": [
+        "../../packages/contracts/src/index.ts"
+      ]
+    },
+    "baseUrl": ".",
+    "noEmit": true
+  },
+  "include": [
+    "src",
+    "test"
+  ]
+}

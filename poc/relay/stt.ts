@@ -223,7 +223,105 @@ class DeepgramStream extends Emitter implements SttStream {
   }
 }
 
-export function createStt(cfg: { provider: string; sonioxKey: string; sonioxModel: string; deepgramKey: string; deepgramModel: string; fakeFinalDelayMs: number; fakeSilenceMs: number }): SttProvider {
+// ---------------------------------------------------------------- Gemini, per utterance (stopgap)
+// Not streaming: detects speech by energy, then sends each finished utterance as a WAV file to a
+// Gemini model through Google's OpenAI-compatible endpoint. Adds the model's response time to every
+// question, so it is only for testing with a single key. Use Soniox or Deepgram for real latency.
+export class GeminiUtteranceStt implements SttProvider {
+  name = 'gemini-utterance';
+  private baseUrl: string;
+  private apiKey: string;
+  private model: string;
+  private silenceMs: number;
+  constructor(baseUrl: string, apiKey: string, model: string, silenceMs: number) { this.baseUrl = baseUrl; this.apiKey = apiKey; this.model = model; this.silenceMs = silenceMs; }
+  async open(_opts: SttOpenOptions): Promise<SttStream> {
+    if (!this.apiKey) throw new Error('LLM_API_KEY is not set (used for Gemini transcription)');
+    return new GeminiUtteranceStream(this.baseUrl, this.apiKey, this.model, this.silenceMs);
+  }
+}
+
+export function pcmToWav(pcm: Int16Array, sampleRate = SAMPLE_RATE): Buffer {
+  const data = Buffer.from(pcm.buffer, pcm.byteOffset, pcm.byteLength);
+  const h = Buffer.alloc(44);
+  h.write('RIFF', 0); h.writeUInt32LE(36 + data.length, 4); h.write('WAVE', 8);
+  h.write('fmt ', 12); h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22);
+  h.writeUInt32LE(sampleRate, 24); h.writeUInt32LE(sampleRate * 2, 28); h.writeUInt16LE(2, 32); h.writeUInt16LE(16, 34);
+  h.write('data', 36); h.writeUInt32LE(data.length, 40);
+  return Buffer.concat([h, data]);
+}
+
+class GeminiUtteranceStream extends Emitter implements SttStream {
+  private baseUrl: string;
+  private apiKey: string;
+  private model: string;
+  private silenceMs: number;
+  private audioMs = 0;
+  private chunks: Int16Array[] = [];
+  private preroll: Int16Array[] = [];
+  private speechStart = -1;
+  private lastSpeech = -1;
+  constructor(baseUrl: string, apiKey: string, model: string, silenceMs: number) {
+    super();
+    this.baseUrl = baseUrl; this.apiKey = apiKey; this.model = model; this.silenceMs = silenceMs;
+  }
+  send(pcm: Int16Array) {
+    const frameMs = (pcm.length / SAMPLE_RATE) * 1000;
+    const speaking = rms(pcm) > 0.01;
+    const now = this.audioMs;
+    this.audioMs += frameMs;
+    const copy = pcm.slice();
+    if (speaking) {
+      if (this.speechStart < 0) { this.speechStart = now; this.chunks = [...this.preroll]; this.emit({ kind: 'partial', text: '…', startMs: now, endMs: now }); }
+      this.lastSpeech = this.audioMs;
+    }
+    if (this.speechStart >= 0) {
+      this.chunks.push(copy);
+      const long = this.audioMs - this.speechStart > 30_000;
+      if ((!speaking && this.audioMs - this.lastSpeech >= this.silenceMs) || long) this.flush();
+    } else {
+      this.preroll.push(copy);
+      if (this.preroll.length > 10) this.preroll.shift(); // 200 ms before speech
+    }
+  }
+  private flush() {
+    const startMs = this.speechStart, endMs = this.lastSpeech;
+    const chunks = this.chunks;
+    this.speechStart = -1; this.chunks = [];
+    if (endMs - startMs < 300) return; // a click or a cough
+    const total = chunks.reduce((a, c) => a + c.length, 0);
+    const pcm = new Int16Array(total);
+    let off = 0;
+    for (const c of chunks) { pcm.set(c, off); off += c.length; }
+    void this.transcribe(pcm, startMs, endMs);
+  }
+  private async transcribe(pcm: Int16Array, startMs: number, endMs: number) {
+    try {
+      const res = await fetch(`${this.baseUrl.replace(/\/$/, '')}/chat/completions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${this.apiKey}` },
+        body: JSON.stringify({
+          model: this.model,
+          max_tokens: 300,
+          messages: [{ role: 'user', content: [
+            { type: 'text', text: 'Transcribe the speech in this audio exactly, with punctuation. Output only the spoken words. If there is no speech, output nothing.' },
+            { type: 'input_audio', input_audio: { data: pcmToWav(pcm).toString('base64'), format: 'wav' } },
+          ] }],
+        }),
+        signal: AbortSignal.timeout(20_000),
+      });
+      if (!res.ok) { this.emit({ kind: 'error', message: `Gemini transcription ${res.status}: ${(await res.text()).slice(0, 160)}` }); return; }
+      const j: any = await res.json();
+      const text = String(j.choices?.[0]?.message?.content ?? '').trim();
+      if (text) this.emit({ kind: 'final', text, startMs, endMs });
+    } catch (e) {
+      this.emit({ kind: 'error', message: `Gemini transcription failed: ${(e as Error).message}` });
+    }
+  }
+  async end() { if (this.speechStart >= 0) this.flush(); }
+}
+
+export function createStt(cfg: { provider: string; sonioxKey: string; sonioxModel: string; deepgramKey: string; deepgramModel: string; fakeFinalDelayMs: number; fakeSilenceMs: number; geminiBaseUrl?: string; geminiKey?: string; geminiModel?: string }): SttProvider {
+  if (cfg.provider === 'gemini') return new GeminiUtteranceStt(cfg.geminiBaseUrl ?? '', cfg.geminiKey ?? '', cfg.geminiModel ?? 'gemini-3.5-flash-lite', Math.max(600, cfg.fakeSilenceMs));
   if (cfg.provider === 'soniox') return new SonioxStt(cfg.sonioxKey, cfg.sonioxModel);
   if (cfg.provider === 'deepgram') return new DeepgramStt(cfg.deepgramKey, cfg.deepgramModel);
   return new FakeStt(cfg.fakeFinalDelayMs, cfg.fakeSilenceMs);

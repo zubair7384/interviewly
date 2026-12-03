@@ -1,7 +1,7 @@
 // One live session: routes audio to speech-to-text per channel, detects questions on the interviewer
 // channel, streams answers, and measures timing. Protocol: docs/milestone-2/websocket-protocol.md.
 import type WebSocket from 'ws';
-import { CHANNEL, decodeAudioFrame, envelope } from '../shared/protocol.mjs';
+import { CHANNEL, decodeAudioFrame, envelope, rms } from '../shared/protocol.mjs';
 import { detectQuestion } from '../shared/question-detector.mjs';
 import type { SttProvider, SttStream, SttEvent } from './stt.ts';
 import type { LlmProvider } from './llm.ts';
@@ -59,6 +59,10 @@ export class Session {
   // final can be matched to them (no duplicate answer) and their timing completed.
   private recentSpeculative: { question: string; firstTokenAt: number | null; metrics: AnswerMetrics; at: number }[] = [];
   readonly metrics: AnswerMetrics[] = [];
+  // Diagnostics: frames and peak level per channel, logged every 5 seconds (local log only).
+  private audioStats = new Map<number, { frames: number; peak: number }>();
+  private statsTimer: NodeJS.Timeout | null = null;
+  private log(msg: string) { this.deps.log?.(`${this.id} ${msg}`); }
 
   private ws: WebSocket;
   private deps: SessionDeps;
@@ -77,6 +81,14 @@ export class Session {
     try { frame = decodeAudioFrame(new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength)); }
     catch (e) { this.send('error', { code: 'BAD_FRAME', message: String((e as Error).message), retryable: false }); return; }
     if (!this.offsets.has(frame.channel)) this.offsets.set(frame.channel, Date.now() - frame.captureMs);
+    const st = this.audioStats.get(frame.channel) ?? { frames: 0, peak: 0 };
+    st.frames++; st.peak = Math.max(st.peak, rms(frame.pcm));
+    this.audioStats.set(frame.channel, st);
+    if (!this.statsTimer) this.statsTimer = setInterval(() => {
+      const part = (ch: number, name: string) => { const s = this.audioStats.get(ch); return `${name} ${s ? `${s.frames} frames, peak ${s.peak.toFixed(3)}` : 'no frames'}`; };
+      this.log(`audio last 5 s: ${part(CHANNEL.SYSTEM, 'interviewer')}; ${part(CHANNEL.MIC, 'you')}`);
+      this.audioStats.clear();
+    }, 5000);
     this.stream(frame.channel).then((s) => s.send(frame.pcm)).catch(() => {});
   }
 
@@ -87,7 +99,7 @@ export class Session {
         st.onEvent((e) => this.onStt(channel, e));
         return st;
       });
-      s.catch((e) => this.send('stt.status', { state: 'error', message: String(e.message ?? e) }));
+      s.catch((e) => { this.log(`speech connect error: ${String(e.message ?? e)}`); this.send('stt.status', { state: 'error', message: String(e.message ?? e) }); });
       this.streams.set(channel, s);
     }
     return s;
@@ -95,12 +107,13 @@ export class Session {
 
   private onStt(channel: number, e: SttEvent) {
     const speaker = channel === CHANNEL.SYSTEM ? 'INTERVIEWER' : 'CANDIDATE';
-    if (e.kind === 'error') { this.send('stt.status', { state: 'error', message: e.message }); return; }
+    if (e.kind === 'error') { this.log(`speech error (${speaker}): ${e.message}`); this.send('stt.status', { state: 'error', message: e.message }); return; }
     if (e.kind === 'partial') {
       this.send('transcript.partial', { speaker, text: e.text, startedMs: e.startMs });
       if (channel === CHANNEL.SYSTEM) this.maybeSpeculate(e.text);
       return;
     }
+    this.log(`heard ${speaker.toLowerCase()}: ${e.text.slice(0, 120)}`);
     this.send('transcript.final', { speaker, text: e.text, startedMs: e.startMs, endedMs: e.endMs });
     this.turns.push({ speaker: channel === CHANNEL.SYSTEM ? 'interviewer' : 'candidate', text: e.text });
     if (channel === CHANNEL.SYSTEM) this.onInterviewerFinal(e.text, (this.offsets.get(channel) ?? Date.now()) + e.endMs);
@@ -150,7 +163,8 @@ export class Session {
     }
     let isQuestion = d.isQuestion;
     if (!isQuestion && d.uncertain) isQuestion = await this.classify(text);
-    if (!isQuestion) return;
+    if (!isQuestion) { this.log('not a question, no answer'); return; }
+    this.log(`question (${d.type}), answering`);
     this.send('question.detected', { text, type: d.type, confidence: d.confidence, speculative: false });
     void this.answer(text, d.type, false, { finalAt, speechEndAt });
   }
@@ -203,9 +217,11 @@ export class Session {
       };
       this.metrics.push(m);
       if (speculative && r.finalAt === null) this.recentSpeculative.push({ question, firstTokenAt: r.firstTokenAt, metrics: m, at: Date.now() });
+      this.log(`answer done: model first token ${m.modelTtftMs} ms, end of speech to first token ${m.speechEndToFirstTokenMs} ms`);
       this.send('answer.done', { answerId: r.id, metrics: m });
     } catch (e) {
       if ((e as Error).name === 'AbortError' || r.ctrl.signal.aborted) return;
+      this.log(`answer error: ${String((e as Error).message).slice(0, 200)}`);
       this.send('answer.error', { answerId: r.id, code: 'PROVIDER_ERROR', message: String((e as Error).message).slice(0, 200), retryable: true });
     } finally {
       if (this.running === r) this.running = null;
@@ -213,6 +229,7 @@ export class Session {
   }
 
   async close() {
+    if (this.statsTimer) clearInterval(this.statsTimer);
     this.running?.ctrl.abort();
     for (const s of this.streams.values()) s.then((st) => st.end()).catch(() => {});
   }

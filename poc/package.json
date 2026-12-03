@@ -15,7 +15,8 @@
     "bench:detect": "node bench/detect.ts",
     "bench:pipeline": "node bench/pipeline.ts",
     "bench:llm": "node bench/llm-ttft.ts",
-    "bench:wer": "node bench/wer.ts"
+    "bench:wer": "node bench/wer.ts",
+    "desktop:mac": "open -n node_modules/electron/dist/Electron.app --args \"$PWD/desktop/main.mjs\""
   },
   "dependencies": {
     "ws": "8.22.2"

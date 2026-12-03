@@ -1239,6 +1239,7 @@ Costs and risks: about 30 build hours (PKR 90,000) in milestone 6; higher chance
 | 7 | "Interview Buddy" in the brief | **Answered: AIApply Interview Buddy** (section 2) |
 | 8 | Pro price | **Decided: PKR 6,000** |
 | 9 | Milestones 1–3 | **Started 3 Dec 2026**; working files in `docs/milestone-1/`, `docs/milestone-2/` and `docs/milestone-3/` |
+| 11 | Milestone 4 go/no-go | **Decided 3 Dec 2026: continue to milestone 5**; latency and accuracy gates still open (see `docs/milestone-4/README.md`) |
 | 10 | UI quality | **Decided:** polish comparable to established products such as AIApply, with our own brand (section 13) |
 
 Decisions recorded 24 November and 3 December 2026. Milestones 1–3 are under way within the gate 1 limit, in the recommended order; milestone 4 follows once provider accounts, recordings and test machines are ready.

@@ -70,7 +70,7 @@ function createWindow() {
   win = new BrowserWindow({
     width: 420, height: 600, minWidth: 340, minHeight: 360,
     show: false, frame: false, alwaysOnTop: true, backgroundColor: '#151C3F', title: 'Interviewly',
-    webPreferences: { preload: path.join(here, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false },
+    webPreferences: { preload: path.join(here, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false, backgroundThrottling: false },
   });
   // Protection must be on before the window is first composed, or the first frames can be captured.
   if (HIDE_FROM_SHARE) win.setContentProtection(true);

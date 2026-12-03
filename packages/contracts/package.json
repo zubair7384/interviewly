@@ -1,0 +1,14 @@
+{
+  "name": "@interviewly/contracts",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Request and response schemas shared by the API, web and desktop apps (from docs/milestone-2/openapi.yaml).",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "zod": "4.6.7"
+  }
+}

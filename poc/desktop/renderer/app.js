@@ -1,12 +1,20 @@
 // Renderer: captures both audio channels at 16 kHz, streams frames to the relay, renders the live answer.
 // Server text is always inserted with textContent, never as HTML.
 import { CHANNEL, encodeAudioFrame, floatToPcm16, rms, envelope } from '../../shared/protocol.mjs';
+import { TextStreamer } from './stream-text.js';
 
 const $ = (id) => document.getElementById(id);
 const api = window.interviewly;
 let ws = null, ctx = null, streams = [], startedAt = 0, timerId = null;
 const seq = { [CHANNEL.SYSTEM]: 0, [CHANNEL.MIC]: 0 };
-let answerText = '';
+// Keep the newest text in view unless the user has scrolled up to read.
+const body = document.querySelector('.body');
+let stickToBottom = true;
+body.addEventListener('scroll', () => { stickToBottom = body.scrollHeight - body.scrollTop - body.clientHeight < 24; });
+const follow = () => { if (stickToBottom) body.scrollTop = body.scrollHeight; };
+const answer = new TextStreamer($('answer'), { structured: true, onFrame: follow });
+const question = new TextStreamer($('question'), { minCharsPerFrame: 2, catchUp: 0.25, onFrame: follow });
+const partial = new TextStreamer($('partial'), { minCharsPerFrame: 2, catchUp: 0.3 });
 
 function setState(label, cls = '') { $('state').textContent = label; $('pulse').className = `pulse ${cls}`; }
 function banner(msg) { const b = $('banner'); b.hidden = !msg; b.textContent = msg || ''; }
@@ -22,23 +30,6 @@ async function refreshPrivacy() {
   return s;
 }
 
-function renderAnswer() {
-  const box = $('answer');
-  box.replaceChildren();
-  const lines = answerText.split('\n').map((l) => l.trim()).filter(Boolean);
-  if (!lines.length) return;
-  const h = document.createElement('p');
-  h.className = 'headline';
-  h.textContent = lines[0];
-  box.append(h);
-  const rest = lines.slice(1);
-  if (rest.length) {
-    const ul = document.createElement('ul');
-    for (const l of rest) { const li = document.createElement('li'); li.textContent = l.replace(/^[-*•]\s*/, ''); ul.append(li); }
-    box.append(ul);
-  }
-}
-
 function send(type, data) { if (ws?.readyState === 1) ws.send(JSON.stringify(envelope(type, data))); }
 
 function onMessage(raw) {
@@ -46,25 +37,26 @@ function onMessage(raw) {
   const d = m.data || {};
   switch (m.type) {
     case 'session.ready': setState('Listening', 'live'); break;
-    case 'transcript.partial': if (d.speaker === 'INTERVIEWER') $('partial').textContent = d.text; break;
-    case 'transcript.final': if (d.speaker === 'INTERVIEWER') $('partial').textContent = ''; break;
-    case 'question.detected': {
-      const q = $('question'); q.replaceChildren();
-      const s = document.createElement('strong'); s.textContent = d.text; q.append(s);
+    case 'transcript.partial': if (d.speaker === 'INTERVIEWER') partial.set(d.text === '…' ? 'Listening…' : d.text); break;
+    case 'transcript.final': if (d.speaker === 'INTERVIEWER') { partial.set(d.text); partial.finish(); } break;
+    case 'question.detected':
+      question.reset(); question.push(d.text); question.finish();
+      partial.reset();
       setState('Thinking', 'think');
       break;
-    }
-    case 'question.retracted': answerText = ''; renderAnswer(); break;
-    case 'answer.start': answerText = ''; renderAnswer(); break;
-    case 'answer.delta': answerText += d.text; renderAnswer(); setState('Answering', 'live'); break;
+    case 'question.retracted': answer.reset(); break;
+    case 'answer.start': answer.reset(); stickToBottom = true; break;
+    case 'answer.delta': answer.push(d.text); setState('Answering', 'live'); break;
     case 'answer.done':
+      answer.finish();
+    // falls through
     case 'answer.timing': {
       const t = d.metrics?.speechEndToFirstTokenMs ?? d.metrics?.finalToFirstTokenMs;
       if (t !== null && t !== undefined) $('metric').textContent = `First words ${(t / 1000).toFixed(2)} s`;
       setState('Listening', 'live');
       break;
     }
-    case 'answer.error': banner(`Answer failed: ${d.message}`); setState('Listening', 'live'); break;
+    case 'answer.error': answer.finish(); banner(`Answer failed: ${d.message}`); setState('Listening', 'live'); break;
     case 'stt.status': if (d.state === 'error') banner(`Speech service: ${d.message}`); break;
     case 'error': banner(d.message); break;
     default: break;

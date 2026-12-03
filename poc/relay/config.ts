@@ -23,7 +23,10 @@ export const config = {
   host: env('RELAY_HOST', '127.0.0.1'),
   port: num('RELAY_PORT', 8787),
   stt: {
-    provider: env('STT_PROVIDER', 'fake') as 'fake' | 'soniox' | 'deepgram',
+    provider: env('STT_PROVIDER', 'fake') as 'fake' | 'soniox' | 'deepgram' | 'gemini',
+    geminiBaseUrl: env('LLM_BASE_URL', 'https://generativelanguage.googleapis.com/v1beta/openai'),
+    geminiKey: env('LLM_API_KEY'),
+    geminiModel: env('STT_GEMINI_MODEL', 'gemini-3.5-flash-lite'),
     sonioxKey: env('SONIOX_API_KEY'),
     sonioxModel: env('SONIOX_MODEL', 'stt-rt-v6'),
     deepgramKey: env('DEEPGRAM_API_KEY'),

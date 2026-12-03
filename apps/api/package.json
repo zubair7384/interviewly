@@ -1,0 +1,57 @@
+{
+  "name": "@interviewly/api",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Interviewly API: NestJS modular monolith on Fastify (milestone 5 onwards).",
+  "main": "dist/main.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/main.js",
+    "dev": "tsc -p tsconfig.build.json && node --enable-source-maps dist/main.js",
+    "test": "jest --runInBand",
+    "test:unit": "jest --runInBand --testPathPatterns unit",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@interviewly/contracts": "0.1.0",
+    "@nestjs/common": "11.2.11",
+    "@nestjs/core": "11.2.11",
+    "@nestjs/platform-fastify": "11.2.11",
+    "@nestjs/throttler": "6.8.0",
+    "argon2": "0.45.2",
+    "reflect-metadata": "0.2.2",
+    "rxjs": "7.8.2",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@nestjs/testing": "11.2.11",
+    "@types/jest": "30.0.0",
+    "jest": "30.5.2",
+    "ts-jest": "29.4.15"
+  },
+  "jest": {
+    "preset": "ts-jest",
+    "testEnvironment": "node",
+    "rootDir": ".",
+    "testMatch": [
+      "<rootDir>/test/**/*.test.ts"
+    ],
+    "moduleNameMapper": {
+      "^@interviewly/contracts$": "<rootDir>/../../packages/contracts/src/index.ts"
+    },
+    "transform": {
+      "^.+\\.ts$": [
+        "ts-jest",
+        {
+          "tsconfig": "<rootDir>/tsconfig.json",
+          "diagnostics": {
+            "warnOnly": false
+          }
+        }
+      ]
+    },
+    "setupFiles": [
+      "<rootDir>/test/env.ts"
+    ]
+  }
+}

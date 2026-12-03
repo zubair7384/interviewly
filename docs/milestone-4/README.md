@@ -46,7 +46,11 @@ The fake delays add up to 1,150 ms (500 ms end-of-speech silence, 200 ms speech 
 
 On a development Mac, the running processes of AIApply's Interview Buddy (version 0.2.2) identify **Electron 40.10.6**. That confirms a direct competitor uses the same desktop framework we chose.
 
-## Go/no-go: waiting for you
+## Go/no-go decision
+
+**3 December 2026: you decided to continue to milestone 5** without the full gate measurements. Measured so far from Pakistan over a mobile hotspot: Gemini 3.5 Flash-Lite first token 3.5 s median (6.3 s at the 95th percentile), and per-utterance Gemini transcription adds about 5–6 s. Both miss the 1.8 s target; streaming speech-to-text (Soniox or Deepgram) and a faster model route are still untested. The gate measurements below remain open risks to close before beta.
+
+## Gate criteria (still open)
 
 You asked me to stop and report if the targets are missed. They cannot be measured yet, so this milestone is paused at the gate:
 
