@@ -52,3 +52,73 @@ test('clear questions and small talk never reach the classifier', async () => {
   expect(calls).toEqual([]);
   await live.end('USER');
 });
+
+describe('answers', () => {
+  function withAnswers(answerImpl?: (o: any) => AsyncIterable<any>) {
+    let emit: ((e: any) => void) | null = null;
+    const saved: any[] = [];
+    const answer = answerImpl ?? (async function* (o: any) {
+      yield { type: 'start', provider: 'fake', model: 'fake', tier: 'FAST', costUsd: () => 0 };
+      for (const w of `Answer to: ${o.question}`.split(' ')) { if (o.signal.aborted) return; await sleep(5); yield { type: 'text', text: `${w} ` }; }
+      yield { type: 'usage', inputTokens: 10, cachedTokens: 0, outputTokens: 5 };
+    });
+    const live = new LiveSession('00000000-0000-0000-0000-000000000002', 'u2', 0, {
+      openSpeech: (_ch, onEvent) => { emit = onEvent; return { start: async () => undefined, send: () => undefined, end: async () => undefined } as any; },
+      saveUtterance: async () => undefined, markActive: async () => undefined, setStatus: async () => undefined, finish: async () => undefined,
+      answer, saveAnswer: async (a) => { saved.push(a); }, onClosed: () => undefined, log: () => undefined,
+    });
+    const ws = new FakeSocket();
+    live.attach(ws as any);
+    ws.emit('message', Buffer.from(JSON.stringify({ type: 'session.start', data: { clientVersion: 't', platform: 'MACOS', sttMode: 'CLOUD' } })), false);
+    const f = Buffer.alloc(14 + 640); f[0] = 1; f[1] = 1;
+    const send = (type: string, data: unknown = {}) => ws.emit('message', Buffer.from(JSON.stringify({ type, data })), false);
+    return { live, ws, saved, send, ev: async (e: any) => { if (!emit) { ws.emit('message', f, true); await sleep(5); } emit!({ provider: 'fake', startMs: 0, endMs: 1000, ...e }); await sleep(5); } };
+  }
+
+  test('a speculative answer starts on partial text and is kept when the final wording matches', async () => {
+    const { ws, ev, live } = withAnswers();
+    await sleep(5);
+    await ev({ kind: 'partial', text: 'How would you design a URL shortener for' });
+    await ev({ kind: 'partial', text: 'How would you design a URL shortener for millions of users?' });
+    const s = ws.sent.find((m) => m.type === 'answer.start');
+    expect(s?.data.speculative).toBe(true);
+    await ev({ kind: 'final', text: 'How would you design a URL shortener for millions of users?' });
+    await sleep(120);
+    expect(ws.sent.filter((m) => m.type === 'answer.start')).toHaveLength(1);
+    const done = ws.sent.find((m) => m.type === 'answer.done');
+    expect(done.data.answerId).toBe(s.data.answerId);
+    expect(done.data.fromQuestionEndMs).not.toBeNull();
+    await live.end('USER');
+  });
+
+  test('a speculative answer is replaced when the final question differs, and canceled when it was not a question', async () => {
+    const { ws, ev, live } = withAnswers();
+    await sleep(5);
+    await ev({ kind: 'partial', text: 'What would you change about our onboarding?' });
+    const first = ws.sent.find((m) => m.type === 'answer.start');
+    expect(first).toBeDefined();
+    await ev({ kind: 'final', text: 'What would you change about our onboarding? Actually, tell me how you handle code reviews instead.' });
+    expect(ws.sent.find((m) => m.type === 'answer.canceled')?.data).toMatchObject({ answerId: first.data.answerId, reason: 'replaced' });
+    await sleep(150);
+    await ev({ kind: 'partial', text: 'Why did you pick Kafka over RabbitMQ?' });
+    const spec = ws.sent.filter((m) => m.type === 'answer.start').at(-1);
+    await ev({ kind: 'final', text: 'Let me share my screen first.' });
+    expect(ws.sent.find((m) => m.type === 'question.retracted')).toBeDefined();
+    expect(ws.sent.filter((m) => m.type === 'answer.canceled').at(-1)?.data).toMatchObject({ answerId: spec.data.answerId, reason: 'retracted' });
+    await live.end('USER');
+  });
+
+  test('"ask now" without text answers the latest interviewer line; at most 90 answers an hour', async () => {
+    const { ws, ev, send, live } = withAnswers(async function* () { yield { type: 'start', provider: 'fake', model: 'fake', tier: 'FAST', costUsd: () => 0 }; yield { type: 'text', text: 'ok' }; });
+    await sleep(5);
+    await ev({ kind: 'final', text: 'We use Kafka for the event pipeline and it is our biggest headache' });
+    send('answer.request', {});
+    await sleep(10);
+    expect(ws.sent.find((m) => m.type === 'answer.start')?.data.question).toBe('We use Kafka for the event pipeline and it is our biggest headache');
+    for (let i = 0; i < 95; i++) { send('answer.request', { text: `Question ${i}?` }); await sleep(1); }
+    await sleep(20);
+    expect(ws.sent.filter((m) => m.type === 'answer.start')).toHaveLength(90);
+    expect(ws.sent.find((m) => m.type === 'error' && m.data.code === 'RATE_LIMITED')).toBeDefined();
+    await live.end('USER');
+  });
+});

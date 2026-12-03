@@ -17,7 +17,8 @@ let api, log = '';
 before(async () => {
   api = spawn(process.execPath, [join(here, '..', '..', 'api', 'dist', 'main.js')], {
     env: { ...process.env, NODE_ENV: 'development', PORT: String(PORT), HOST: '127.0.0.1', DATABASE_URL: process.env.TEST_DATABASE_URL ?? 'postgresql://interviewly:interviewly@127.0.0.1:5432/interviewly_test',
-      JWT_SECRET: 'desktop-test-secret-that-is-long-enough-123456', DATA_KEY: Buffer.alloc(32, 9).toString('base64'), SPEECH_PROVIDERS: 'fake' },
+      JWT_SECRET: 'desktop-test-secret-that-is-long-enough-123456', DATA_KEY: Buffer.alloc(32, 9).toString('base64'), SPEECH_PROVIDERS: 'fake', AI_FAKE: '1',
+      ANTHROPIC_API_KEY: '', OPENAI_API_KEY: '', GEMINI_API_KEY: '', REDIS_URL: '' },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   api.stdout.on('data', (d) => (log += d)); api.stderr.on('data', (d) => (log += d));
@@ -96,4 +97,19 @@ test('a second app session for the same account ends the first without reconnect
 test('refuses to start when signed out', async () => {
   const c = new RealtimeClient({ apiUrl: API, getToken: async () => null, clientVersion: '0.1.0', platform: 'MACOS' });
   await assert.rejects(c.start({ policyVersion: '2026-12' }), /Sign in/);
+});
+
+test('asks for an answer and receives it streamed, then a shorter version', async () => {
+  const { c, events } = client(await token());
+  await c.start({ policyVersion: '2026-12' });
+  c.send('answer.request', { text: 'How would you design a rate limiter?' });
+  const start = await waitFor(events, (e) => e.type === 'answer.start');
+  const done = await waitFor(events, (e) => e.type === 'answer.done' && e.data.answerId === start.data.answerId);
+  const text = events.filter((e) => e.type === 'answer.delta' && e.data.answerId === start.data.answerId).map((e) => e.data.text).join('');
+  assert.ok(text.length > 20);
+  assert.ok(done.data.ttftMs >= 0);
+  c.send('answer.style', { answerId: start.data.answerId, style: 'shorter' });
+  const again = await waitFor(events, (e) => e.type === 'answer.start' && e.data.style === 'shorter');
+  assert.equal(again.data.question, 'How would you design a rate limiter?');
+  await c.end();
 });

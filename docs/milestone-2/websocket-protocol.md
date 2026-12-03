@@ -48,12 +48,13 @@
 | `transcript.final` | `utteranceSeq`, `speaker`, `text`, `startedMs`, `endedMs` | |
 | `question.detected` | `utteranceSeq`, `text`, `type` (`behavioral`, `technical`, `system_design`, `coding`, `follow_up`, `other`), `confidence`, `speculative` (bool) | `speculative: true` if raised from partial text; may be followed by `question.retracted` |
 | `question.retracted` | `utteranceSeq` | Speaker continued; any speculative answer is cancelled |
-| `answer.start` | `answerId`, `utteranceSeq`, `tier`, `model` | First token is imminent |
+| `answer.start` | `answerId`, `utteranceSeq` (null for a typed question), `tier`, `model`, `question`, `speculative`, `style` | First token is imminent. A speculative answer starts from partial text and is kept if the final wording overlaps by 60% or more, otherwise replaced |
 | `answer.delta` | `answerId`, `text` | Append in order |
-| `answer.done` | `answerId`, `ttftMs`, `usage` | |
+| `answer.done` | `answerId`, `ttftMs`, `fromQuestionEndMs`, `speculative`, `usage` | `fromQuestionEndMs`: server time from the end of the question to the first words (negative waits are 0) |
+| `answer.canceled` | `answerId`, `reason` (`user`, `replaced`, `retracted`, `ended`) | Added in milestone 9 |
 | `answer.error` | `answerId`, `code`, `retryable` | After fallback has failed |
 | `stt.status` | `channel`, `provider`, `state` (`ok`, `failover`, `down`), `reason`, `switchMs` | Shown as a small status message. `down` means every provider failed; the server keeps retrying |
-| `question.uncertain` | `utteranceSeq`, `text` | Added in milestone 7: the rules found no question but could not rule one out; the classifier model decides (milestone 8) |
+| `question.uncertain` | `utteranceSeq`, `text` | Added in milestone 7: the rules found no question but could not rule one out; the classifier model decides (milestone 8), and a yes arrives as `question.detected` with `classifiedBy: "model"` |
 | `session.paused` / `session.resumed` | none | Added in milestone 7: confirms `session.pause` and `session.resume` |
 | `usage.update` | `remainingSeconds` | Every 60 seconds |
 | `usage.warning` | `remainingSeconds` | At 10 and 2 minutes |
@@ -64,7 +65,8 @@
 
 ## Rules
 
-- **Answer limits:** at most one running answer per session and 90 answers per session hour. Extra requests receive `error` with code `RATE_LIMITED`.
+- **Answer limits:** at most one running answer per session (a new one cancels the old with `answer.canceled` reason `replaced`) and 90 answers per rolling hour. Extra requests receive `error` with code `RATE_LIMITED`.
+- **Answers (milestone 9):** answers start automatically when a question is detected. `answer.request` without `text` answers the interviewer's current partial line or latest final line; `NOTHING_TO_ANSWER` if nothing was heard. `answer.style` on an unknown answer returns `NOT_FOUND`.
 - **Metering:** the server counts session time from `session.ready` to `session.end` or disconnect, excluding pauses, in 15-second steps. Disconnects longer than 2 minutes end the session.
 - **Reconnect:** the client gets a new ticket, sends `session.start` with `lastServerSeq`, and the server replays newer events. Audio during the gap is not replayed.
 - **Backpressure:** if the client's socket buffer passes 1 MB, the server drops `transcript.partial` events first, then batches `answer.delta`.

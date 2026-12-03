@@ -17,11 +17,37 @@ export interface LiveSessionDeps {
   finish(billableSeconds: number, reason: EndReason): Promise<void>;
   /** Second-stage check for utterances the rules could not decide (milestone 8). */
   classify?(text: string): Promise<{ isQuestion: boolean; type: string }>;
+  /** Streams a suggested answer (milestone 9). */
+  answer?(o: { question: string; type: string; recent: { speaker: string; text: string }[]; style?: AnswerStyle; signal: AbortSignal }): AsyncIterable<AnswerChunk>;
+  saveAnswer?(a: SavedAnswer): Promise<void>;
   onClosed(): void;
   log(msg: string): void;
 }
 
+export type AnswerStyle = 'shorter' | 'longer' | 'star';
+export type AnswerChunk =
+  | { type: 'start'; provider: string; model: string; tier: 'FAST' | 'STRONG'; costUsd: (u: Usage) => number | null }
+  | { type: 'text'; text: string }
+  | ({ type: 'usage' } & Usage);
+export interface Usage { inputTokens: number; cachedTokens: number; outputTokens: number }
+export interface SavedAnswer {
+  id: string; utteranceSeq: number | null; tier: 'FAST' | 'STRONG'; model: string; status: 'DONE' | 'CANCELED' | 'FAILED';
+  text: string; usage: Usage | null; ttftMs: number | null; costUsd: number | null;
+}
+
 export const LIMITS = { answersPerHour: 90, maxConcurrentAnswers: 1 };
+const HOUR_MS = 3_600_000;
+
+/** Word overlap between two texts, 0 to 1. */
+export function overlap(a: string, b: string) {
+  const wa = new Set(a.toLowerCase().match(/[a-z0-9']+/g) ?? []), wb = new Set(b.toLowerCase().match(/[a-z0-9']+/g) ?? []);
+  if (!wa.size || !wb.size) return 0;
+  let n = 0;
+  for (const w of wa) if (wb.has(w)) n++;
+  return n / Math.max(wa.size, wb.size);
+}
+
+interface RunningAnswer { id: string; seq: number | null; question: string; type: string; ac: AbortController; startedAt: number; questionEndAt: number | null; speculative: boolean }
 const REPLAY_MS = 5 * 60_000;
 const DISCONNECT_END_MS = 2 * 60_000;
 const START_TIMEOUT_MS = 10_000;
@@ -48,6 +74,14 @@ export class LiveSession {
   private startTimer: NodeJS.Timeout | null = null;
   private lastProvider: string | null = null;
   privacy: unknown = null;
+  /** Recent final utterances, for answer context and the "ask now" shortcut. */
+  private recent: { seq: number; speaker: 'INTERVIEWER' | 'CANDIDATE'; text: string }[] = [];
+  private lastInterviewerPartial = '';
+  private running: RunningAnswer | null = null;
+  private lastAnswer: { id: string; question: string; type: string; seq: number | null } | null = null;
+  private answerStarts: number[] = [];
+  /** Answers start automatically when a question is detected; the app can still ask manually. */
+  autoAnswer = true;
 
   constructor(readonly sessionId: string, readonly userId: string, initialUtteranceSeq: number, private readonly deps: LiveSessionDeps, private readonly maxAudioAheadMs = 5000) {
     this.utteranceSeq = initialUtteranceSeq;
@@ -121,8 +155,19 @@ export class LiveSession {
       case 'session.end': return void this.end('USER');
       case 'audio.vad': return;
       case 'privacy.status': this.privacy = m.data; return;
-      case 'answer.request': case 'answer.cancel': case 'answer.style':
-        return this.send('error', { code: 'NOT_AVAILABLE', message: 'Suggested answers are not switched on for this server yet.', retryable: false });
+      case 'answer.request': {
+        const lastQ = [...this.recent].reverse().find((r) => r.speaker === 'INTERVIEWER');
+        const question = m.data.text?.trim() || this.lastInterviewerPartial || lastQ?.text || '';
+        if (!question) return this.send('error', { code: 'NOTHING_TO_ANSWER', message: 'No question heard yet.', retryable: false });
+        const seq = !m.data.text && !this.lastInterviewerPartial && lastQ ? lastQ.seq : null;
+        return this.startAnswer({ question, type: detectQuestion(question).type, seq, speculative: false, manual: true });
+      }
+      case 'answer.cancel':
+        if (this.running?.id === m.data.answerId) this.cancelAnswer('user');
+        return;
+      case 'answer.style':
+        if (this.lastAnswer?.id !== m.data.answerId) return this.send('error', { code: 'NOT_FOUND', message: 'That answer can no longer be changed.', retryable: false });
+        return this.startAnswer({ question: this.lastAnswer.question, type: this.lastAnswer.type, seq: this.lastAnswer.seq, speculative: false, manual: true, style: m.data.style });
     }
   }
 
@@ -175,12 +220,15 @@ export class LiveSession {
     if (!text) return;
     if (e.kind === 'partial') {
       this.send('transcript.partial', { speaker, text, startedMs: e.startMs }, true);
+      if (speaker === 'INTERVIEWER') this.lastInterviewerPartial = text;
       if (speaker === 'INTERVIEWER' && !this.speculative.has(channel)) {
         const d = detectQuestion(text);
         if (d.isQuestion && d.confidence >= 0.9 && text.split(/\s+/).length >= 4) {
           const seq = ++this.utteranceSeq;
           this.speculative.set(channel, { seq, text });
           this.send('question.detected', { utteranceSeq: seq, text, type: d.type, confidence: d.confidence, speculative: true });
+          // Start answering before the interviewer finishes; replaced if the final wording differs.
+          if (this.autoAnswer) this.startAnswer({ question: text, type: d.type, seq, speculative: true });
         }
       }
       return;
@@ -189,14 +237,26 @@ export class LiveSession {
     this.speculative.delete(channel);
     const seq = spec?.seq ?? ++this.utteranceSeq;
     const d = speaker === 'INTERVIEWER' ? detectQuestion(text) : null;
+    if (speaker === 'INTERVIEWER') this.lastInterviewerPartial = '';
+    this.recent.push({ seq, speaker, text });
+    if (this.recent.length > 8) this.recent.shift();
     this.send('transcript.final', { utteranceSeq: seq, speaker, text, startedMs: e.startMs, endedMs: e.endMs });
-    if (d?.isQuestion) this.send('question.detected', { utteranceSeq: seq, text, type: d.type, confidence: d.confidence, speculative: false, uncertain: false });
-    else if (spec) this.send('question.retracted', { utteranceSeq: seq });
+    if (d?.isQuestion) {
+      this.send('question.detected', { utteranceSeq: seq, text, type: d.type, confidence: d.confidence, speculative: false, uncertain: false });
+      const r = this.running;
+      if (r && r.seq === seq && overlap(r.question, text) >= 0.6) r.questionEndAt = Date.now(); // the early answer still fits
+      else if (this.autoAnswer) this.startAnswer({ question: text, type: d.type, seq, speculative: false, questionEnded: true });
+    } else if (spec) {
+      this.send('question.retracted', { utteranceSeq: seq });
+      if (this.running?.seq === seq) this.cancelAnswer('retracted');
+    }
     else if (d?.uncertain) {
       this.send('question.uncertain', { utteranceSeq: seq, text });
       if (this.deps.classify) {
         void this.deps.classify(text).then((c) => {
-          if (c.isQuestion && !this.ended) this.send('question.detected', { utteranceSeq: seq, text, type: c.type, confidence: 0.7, speculative: false, classifiedBy: 'model' });
+          if (!c.isQuestion || this.ended) return;
+          this.send('question.detected', { utteranceSeq: seq, text, type: c.type, confidence: 0.7, speculative: false, classifiedBy: 'model' });
+          if (this.autoAnswer && !this.running) this.startAnswer({ question: text, type: c.type, seq, speculative: false, questionEnded: true });
         }).catch(() => undefined);
       }
     }
@@ -204,9 +264,77 @@ export class LiveSession {
       .catch((err) => this.deps.log(`saving utterance failed: ${(err as Error).message}`));
   }
 
+  // ------------------------------------------------------------ answers
+  private startAnswer(o: { question: string; type: string; seq: number | null; speculative: boolean; manual?: boolean; style?: AnswerStyle; questionEnded?: boolean }) {
+    if (!this.deps.answer) {
+      if (o.manual) this.send('error', { code: 'NOT_AVAILABLE', message: 'Suggested answers are not switched on for this server.', retryable: false });
+      return;
+    }
+    const now = Date.now();
+    this.answerStarts = this.answerStarts.filter((t) => now - t < HOUR_MS);
+    if (this.answerStarts.length >= LIMITS.answersPerHour) {
+      this.send('error', { code: 'RATE_LIMITED', message: `You have reached ${LIMITS.answersPerHour} answers in the last hour.`, retryable: true });
+      return;
+    }
+    if (this.running) this.cancelAnswer('replaced');
+    this.answerStarts.push(now);
+    const a: RunningAnswer = { id: randomUUID(), seq: o.seq, question: o.question, type: o.type, ac: new AbortController(), startedAt: now, questionEndAt: o.questionEnded || o.manual ? now : null, speculative: o.speculative };
+    this.running = a;
+    this.lastAnswer = { id: a.id, question: a.question, type: a.type, seq: a.seq };
+    void this.runAnswer(a, o.style);
+  }
+
+  private async runAnswer(a: RunningAnswer, style?: AnswerStyle) {
+    let text = '', ttft: number | null = null, usage: Usage | null = null;
+    let meta: Extract<AnswerChunk, { type: 'start' }> | null = null;
+    const recent = this.recent.filter((r) => r.seq !== a.seq).map(({ speaker, text: t }) => ({ speaker, text: t }));
+    try {
+      for await (const c of this.deps.answer!({ question: a.question, type: a.type, recent, style, signal: a.ac.signal })) {
+        if (a.ac.signal.aborted) break;
+        if (c.type === 'start') {
+          meta = c;
+          this.send('answer.start', { answerId: a.id, utteranceSeq: a.seq, tier: c.tier, model: c.model, question: a.question, speculative: a.speculative, style: style ?? null });
+        } else if (c.type === 'text') {
+          if (ttft === null) ttft = Date.now() - a.startedAt;
+          text += c.text;
+          this.send('answer.delta', { answerId: a.id, text: c.text });
+        } else usage = { inputTokens: c.inputTokens, cachedTokens: c.cachedTokens, outputTokens: c.outputTokens };
+      }
+      if (a.ac.signal.aborted) throw new Error('canceled');
+      // Time from the end of the question (as the server saw it) to the first words.
+      const fromQuestionEndMs = ttft !== null && a.questionEndAt !== null ? Math.max(0, a.startedAt + ttft - a.questionEndAt) : null;
+      this.send('answer.done', { answerId: a.id, ttftMs: ttft, fromQuestionEndMs, speculative: a.speculative, usage });
+      this.saveAnswer(a, meta, 'DONE', text, usage, ttft);
+    } catch (e) {
+      if (a.ac.signal.aborted) this.saveAnswer(a, meta, 'CANCELED', text, usage, ttft);
+      else {
+        this.deps.log(`answer failed: ${(e as Error).message}`);
+        this.send('answer.error', { answerId: a.id, code: 'AI_UNAVAILABLE', message: 'Could not get a suggested answer. Press the answer shortcut to try again.', retryable: true });
+        this.saveAnswer(a, meta, 'FAILED', text, usage, ttft);
+      }
+    } finally {
+      if (this.running === a) this.running = null;
+    }
+  }
+
+  private cancelAnswer(reason: 'user' | 'replaced' | 'retracted' | 'ended') {
+    const a = this.running;
+    if (!a) return;
+    this.running = null;
+    a.ac.abort();
+    this.send('answer.canceled', { answerId: a.id, reason });
+  }
+
+  private saveAnswer(a: RunningAnswer, meta: Extract<AnswerChunk, { type: 'start' }> | null, status: SavedAnswer['status'], text: string, usage: Usage | null, ttftMs: number | null) {
+    if (!this.deps.saveAnswer || !meta) return;
+    void this.deps.saveAnswer({ id: a.id, utteranceSeq: a.seq, tier: meta.tier, model: `${meta.provider}/${meta.model}`, status, text, usage, ttftMs, costUsd: usage ? meta.costUsd(usage) : null })
+      .catch((e) => this.deps.log(`saving answer failed: ${(e as Error).message}`));
+  }
+
   // ------------------------------------------------------------ end
   async end(reason: EndReason, notify = true) {
     if (this.ended) return;
+    this.cancelAnswer('ended');
     this.ended = true;
     this.stopMeter();
     if (this.disconnectTimer) clearTimeout(this.disconnectTimer);

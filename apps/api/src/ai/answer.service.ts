@@ -41,14 +41,14 @@ export class AnswerService {
     style?: 'shorter' | 'longer' | 'star'; allowStrong?: boolean; signal?: AbortSignal;
     cached?: { system: string; userId: string; documentIds: string[] };
   }): AsyncIterable<RoutedChunk & { tier?: 'FAST' | 'STRONG' }> {
-    const c = opts.cached ?? (await this.context(opts.sessionId));
-    const passages = await this.docs.relevantPassages(c.userId, c.documentIds, opts.question).catch(() => []);
+    const ctx = opts.cached ?? (await this.context(opts.sessionId));
+    const passages = await this.docs.relevantPassages(ctx.userId, ctx.documentIds, opts.question).catch(() => []);
     const tier = opts.allowStrong && STRONG_TYPES.has(opts.type) ? 'STRONG' : 'FAST';
-    yield* this.ai.stream('ANSWER', tier, {
-      system: c.system,
+    for await (const c of this.ai.stream('ANSWER', tier, {
+      system: ctx.system,
       messages: [{ role: 'user', content: answerUser(opts.question, opts.recent.slice(-6), passages, opts.style) }],
       signal: opts.signal,
-    }, { userId: c.userId, sessionId: opts.sessionId });
+    }, { userId: ctx.userId, sessionId: opts.sessionId })) yield c.type === 'start' ? { ...c, tier } : c;
   }
 
   /** Second-stage question check for utterances the rules could not decide. Fails closed (not a question). */

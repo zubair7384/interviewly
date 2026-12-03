@@ -10,6 +10,7 @@ export const POLICY_VERSION = '2026-12';
 export class SessionController {
   private capture: BrowserWindow | null = null;
   private paused = false;
+  private lastAnswerId: string | null = null;
   private info: SessionStateInfo = { state: 'idle', paused: false, sessionId: null };
 
   constructor(private readonly o: {
@@ -25,6 +26,7 @@ export class SessionController {
     c.on('event', (e) => this.toOverlay(IPC.sessionEvent, e));
     c.on('state', (state) => this.setInfo({ state }));
     c.on('event', (e) => {
+      if (e.type === 'answer.start') this.lastAnswerId = e.data.answerId;
       if (e.type === 'session.ready') {
         const p = o.privacy();
         c.send('privacy.status', { protected: p.protected, method: p.method, selfTest: 'not_run' });
@@ -72,6 +74,12 @@ export class SessionController {
     if (this.paused) this.o.client.pause(); else this.o.client.resume();
     this.setInfo({ paused: this.paused });
   }
+
+  /** "Answer now" shortcut: answers the latest interviewer line (or `text`). */
+  ask(text?: string) { if (this.info.state === 'live') this.o.client.send('answer.request', text ? { text } : {}); }
+  /** Regenerates the latest answer in another style. */
+  restyle(style: 'shorter' | 'longer' | 'star') { if (this.info.state === 'live' && this.lastAnswerId) this.o.client.send('answer.style', { answerId: this.lastAnswerId, style }); }
+  cancelAnswer() { if (this.lastAnswerId) this.o.client.send('answer.cancel', { answerId: this.lastAnswerId }); }
 
   /** Starts capture without a server session; used by the smoke test to measure capture on its own. */
   async startCaptureOnly(system: boolean) { await this.ensureCapture(); this.command({ type: 'start', system }); }

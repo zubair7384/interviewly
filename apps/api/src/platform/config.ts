@@ -13,6 +13,8 @@ const EnvSchema = z.object({
   CORS_ORIGINS: z.string().default('http://localhost:3001'),
   DEVICE_LIMIT: z.coerce.number().int().positive().default(2),
   DESKTOP_REDIRECT: z.string().default('interviewly://auth'),
+  /** Redis for shared state across API instances (tickets now; rate limits and jobs later). Empty = in memory, one instance only. */
+  REDIS_URL: z.string().default(''),
   /** Public WebSocket base for desktop clients, for example wss://api.example.com. Defaults to this server. */
   PUBLIC_WS_URL: z.string().optional(),
   /** Speech providers in failover order. "fake" is offline and only for development and tests. */

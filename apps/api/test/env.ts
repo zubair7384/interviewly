@@ -9,3 +9,4 @@ process.env.SPEECH_PROVIDERS = 'fake';
 process.env.AI_FAKE = '1';
 // Never call real model providers from tests, whatever the developer's shell has set.
 for (const k of ['ANTHROPIC_API_KEY', 'OPENAI_API_KEY', 'GEMINI_API_KEY', 'SONIOX_API_KEY', 'DEEPGRAM_API_KEY']) process.env[k] = '';
+process.env.REDIS_URL = process.env.TEST_REDIS_URL ?? '';

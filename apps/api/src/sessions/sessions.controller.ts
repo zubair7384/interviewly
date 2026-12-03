@@ -43,7 +43,7 @@ export class SessionsController {
       await tx.consentRecord.create({ data: { userId: u.id, sessionId: s.id, type: 'RECORDING_REMINDER', policyVersion: d.policyVersion, ipHash: req.ip ? sha256(req.ip) : null } });
       return s;
     });
-    return { session: publicSession(s), ws: { url: this.wsUrl(req), ...this.tickets.issue({ sessionId: s.id, userId: u.id, deviceId: u.deviceId }) } };
+    return { session: publicSession(s), ws: { url: this.wsUrl(req), ...(await this.tickets.issue({ sessionId: s.id, userId: u.id, deviceId: u.deviceId })) } };
   }
 
   /** New ticket to reconnect to a session that has not ended. */
@@ -51,7 +51,7 @@ export class SessionsController {
   async ticket(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Req() req: any) {
     const s = await this.own(u, id);
     if (s.status === 'ENDED' || s.status === 'FAILED') throw new AppError(409, ErrorCode.SESSION_ENDED, 'This session has ended. Start a new one.');
-    return { url: this.wsUrl(req), ...this.tickets.issue({ sessionId: s.id, userId: u.id, deviceId: u.deviceId }) };
+    return { url: this.wsUrl(req), ...(await this.tickets.issue({ sessionId: s.id, userId: u.id, deviceId: u.deviceId })) };
   }
 
   @Post(':id/end')

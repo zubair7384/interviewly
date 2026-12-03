@@ -190,7 +190,7 @@ test('a second session for the same account replaces the first', async () => {
   await b.waitClose();
 });
 
-test('protocol rules: start first, validation, unknown types, answers not yet available, pause', async () => {
+test('protocol rules: start first, validation, unknown types, nothing to answer yet, pause', async () => {
   const token = await user();
   const { session, ws } = await newSession(token);
   const c = new Client(ws.url, ws.ticket);
@@ -204,7 +204,7 @@ test('protocol rules: start first, validation, unknown types, answers not yet av
   c.ws.send(Buffer.from([1, 9, 0, 0]));
   await c.waitFor('error', (m) => m.data.message.includes('Malformed'));
   c.send('answer.request', {});
-  expect((await c.waitFor('error', (m) => m.data.code === 'NOT_AVAILABLE')).data.retryable).toBe(false);
+  expect((await c.waitFor('error', (m) => m.data.code === 'NOTHING_TO_ANSWER')).data.retryable).toBe(false);
   c.send('ping');
   await c.waitFor('pong');
   expect(c.of('error').some((m) => m.data.message.includes('something.new'))).toBe(false);
@@ -241,4 +241,82 @@ test('audio faster than real time is refused', async () => {
   await c.audio(CHANNEL.SYSTEM, frames(silence(7000))); // 7 s of audio at once; 5 s burst allowed
   expect((await c.waitFor('error', (m) => m.data.code === 'RATE_LIMITED')).data.retryable).toBe(true);
   expect((await c.waitClose())?.code).toBe(4029);
+});
+
+
+test('answers: automatic after a question, none after a remark, stored encrypted and linked to the question', async () => {
+  const token = await user();
+  const { session, ws } = await newSession(token);
+  const c = new Client(ws.url, ws.ticket);
+  await c.start();
+  await c.audio(CHANNEL.SYSTEM, utterance(1500, 800));
+  const q = await c.waitFor('question.detected', (m) => !m.data.speculative);
+  const start = await c.waitFor('answer.start');
+  expect(start.data).toMatchObject({ utteranceSeq: q.data.utteranceSeq, tier: 'FAST', model: 'fake' });
+  const done = await c.waitFor('answer.done');
+  expect(done.data.answerId).toBe(start.data.answerId);
+  expect(done.data.ttftMs).toBeGreaterThanOrEqual(0);
+  expect(done.data.fromQuestionEndMs).toBeLessThan(1000);
+  const text = c.of('answer.delta').filter((m) => m.data.answerId === start.data.answerId).map((m) => m.data.text).join('');
+  expect(text).toMatch(/^I would start/);
+
+  await c.audio(CHANNEL.SYSTEM, utterance(1000, 800)); // "Thanks, that makes sense."
+  await c.waitFor('transcript.final', (m) => m.data.text.startsWith('Thanks'));
+  await sleep(200);
+  expect(c.of('answer.start')).toHaveLength(1);
+
+  c.send('session.end');
+  await c.waitClose();
+  await sleep(100);
+  const rows = await db.answer.findMany({ where: { sessionId: session.id } });
+  expect(rows).toHaveLength(1);
+  expect(rows[0]).toMatchObject({ id: start.data.answerId, status: 'DONE', tier: 'FAST', model: 'fake/fake' });
+  expect(rows[0].utteranceId).not.toBeNull();
+  expect(Buffer.from(rows[0].textEnc!).toString('utf8')).not.toContain('I would start');
+}, 20_000);
+
+test('answers: manual request with text, cancel, restyle', async () => {
+  const { AiRouter } = await import('../src/ai/router');
+  const fake = app.get(AiRouter).providers.get('fake') as any;
+  const token = await user();
+  const { session, ws } = await newSession(token);
+  const c = new Client(ws.url, ws.ticket);
+  await c.start();
+  fake.options.tokenMs = 60; // slow enough to cancel mid-answer
+  try {
+    c.send('answer.request', { text: 'How would you design a rate limiter?' });
+    const s1 = await c.waitFor('answer.start');
+    expect(s1.data).toMatchObject({ question: 'How would you design a rate limiter?', utteranceSeq: null });
+    await c.waitFor('answer.delta');
+    c.send('answer.cancel', { answerId: s1.data.answerId });
+    expect((await c.waitFor('answer.canceled')).data).toMatchObject({ answerId: s1.data.answerId, reason: 'user' });
+    fake.options.tokenMs = 0;
+    c.send('answer.style', { answerId: s1.data.answerId, style: 'shorter' });
+    const s2 = await c.waitFor('answer.start', (m) => m.data.answerId !== s1.data.answerId);
+    expect(s2.data).toMatchObject({ question: 'How would you design a rate limiter?', style: 'shorter' });
+    await c.waitFor('answer.done', (m) => m.data.answerId === s2.data.answerId);
+    c.send('answer.style', { answerId: 'nope', style: 'longer' });
+    expect((await c.waitFor('error', (m) => m.data.code === 'NOT_FOUND')).data.retryable).toBe(false);
+  } finally { fake.options.tokenMs = 0; }
+  c.send('session.end');
+  await c.waitClose();
+  await sleep(100);
+  const statuses = (await db.answer.findMany({ where: { sessionId: session.id }, orderBy: { createdAt: 'asc' } })).map((a) => a.status).sort();
+  expect(statuses).toEqual(['CANCELED', 'DONE']);
+});
+
+test('answers: a model outage gives an answer.error the app can retry', async () => {
+  const { AiRouter } = await import('../src/ai/router');
+  const fake = app.get(AiRouter).providers.get('fake') as any;
+  const token = await user();
+  const { ws } = await newSession(token);
+  const c = new Client(ws.url, ws.ticket);
+  await c.start();
+  fake.options.failBeforeFirstToken = true;
+  try {
+    c.send('answer.request', { text: 'Tell me about yourself.' });
+    expect((await c.waitFor('answer.error')).data).toMatchObject({ code: 'AI_UNAVAILABLE', retryable: true });
+  } finally { fake.options.failBeforeFirstToken = false; }
+  c.send('session.end');
+  await c.waitClose();
 });

@@ -11,7 +11,7 @@
     "test": "jest --runInBand --testPathIgnorePatterns soak",
     "test:unit": "jest --runInBand --testPathPatterns unit",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test:soak": "node --expose-gc ../../node_modules/jest/bin/jest.js --runInBand test/soak.realtime.test.ts",
+    "test:soak": "node --expose-gc ../../node_modules/jest/bin/jest.js --runInBand test/soak",
     "eval": "tsc -p tsconfig.eval.json && node dist-eval/eval/run-eval.js"
   },
   "dependencies": {
@@ -22,6 +22,7 @@
     "@nestjs/platform-fastify": "11.2.11",
     "@nestjs/throttler": "6.8.0",
     "argon2": "0.45.2",
+    "ioredis": "6.0.0",
     "reflect-metadata": "0.2.2",
     "rxjs": "7.8.2",
     "ws": "8.23.0",

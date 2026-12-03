@@ -134,12 +134,17 @@ function registerIpc() {
   handle(IPC.sessionStart, async (_e, req: SessionStartRequest) => liveSession.start(req));
   handle(IPC.sessionStop, async () => liveSession.stop());
   handle(IPC.sessionPause, () => { liveSession.togglePause(); return liveSession.state; });
+  handle(IPC.sessionAsk, (_e, text?: string) => { liveSession.ask(typeof text === 'string' ? text.slice(0, 2000) : undefined); return true; });
+  handle(IPC.sessionRestyle, (_e, style: string) => { if (style === 'shorter' || style === 'longer' || style === 'star') liveSession.restyle(style); return true; });
+  handle(IPC.sessionCancelAnswer, () => { liveSession.cancelAnswer(); return true; });
   handle(IPC.sessionState, () => liveSession.state);
 }
 
 function onHotkey(action: string) {
   if (action === 'toggle') { if (!overlayWin) return; if (overlayWin.isVisible()) overlayWin.hide(); else overlayWin.showInactive(); return; }
-  if (action === 'pause') liveSession?.togglePause();
+  if (action === 'pause') { liveSession?.togglePause(); return; }
+  if (action === 'ask' && liveSession?.state.state === 'live') { liveSession.ask(); return; }
+  if (action === 'shorter' && liveSession?.state.state === 'live') { liveSession.restyle('shorter'); return; }
   overlayWin?.webContents.send(IPC.hotkey, action);
 }
 
@@ -200,9 +205,18 @@ async function smoke() {
         await new Promise((r) => setTimeout(r, 150));
         writeFileSync(path.join(shots, `main-${view}.png`), (await mainWin!.webContents.capturePage()).toPNG());
       }
-      ov.webContents.send(IPC.hotkey, 'ask');
-      await new Promise((r) => setTimeout(r, 1500));
-      writeFileSync(path.join(shots, 'overlay.png'), (await ov.webContents.capturePage()).toPNG());
+      writeFileSync(path.join(shots, 'overlay-setup.png'), (await ov.webContents.capturePage()).toPNG());
+      // Sample events, to review the live view without a server.
+      const ev = (type: string, data: unknown, seq: number) => ov.webContents.send(IPC.sessionEvent, { v: 1, type, id: String(seq), seq, ts: Date.now(), data });
+      ov.webContents.send(IPC.sessionState, { state: 'live', paused: false, sessionId: 'sample' });
+      ov.webContents.send(IPC.audioLevels, { 1: 0.55, 2: 0.1 });
+      ev('question.detected', { utteranceSeq: 3, text: 'Why did you choose Postgres, and how did you migrate without downtime?', type: 'technical', speculative: false }, 1);
+      ev('answer.start', { answerId: 'a1', utteranceSeq: 3, tier: 'FAST', model: 'sample', question: 'Why did you choose Postgres, and how did you migrate without downtime?' }, 2);
+      const sample = 'We moved to Postgres for reporting and transactions, and cut over with no downtime.\n- Ran dual writes behind a feature flag for two weeks.\n- Backfilled history and compared row checksums every night.\n- Switched reads gradually, 10% at a time, watching error rates.';
+      sample.split(/(?<= )/).forEach((t, i) => ev('answer.delta', { answerId: 'a1', text: t }, 3 + i));
+      ev('answer.done', { answerId: 'a1', ttftMs: 640, fromQuestionEndMs: 820 }, 200);
+      await new Promise((r) => setTimeout(r, 2500));
+      writeFileSync(path.join(shots, 'overlay-live.png'), (await ov.webContents.capturePage()).toPNG());
     }
     clearTimeout(timer);
     const ok = mainOk && ovOk && status.protected === settingsStore.read().hideFromScreenShare && capture.micFrames > 0;

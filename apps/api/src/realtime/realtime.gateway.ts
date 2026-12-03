@@ -10,7 +10,9 @@ import { PrismaService } from '../platform/prisma.service';
 import { encrypt } from '../platform/crypto';
 import { SpeechService } from '../speech/speech.service';
 import { AnswerService } from '../ai/answer.service';
-import { LiveSession, type EndReason } from './live-session';
+import { LiveSession, type AnswerChunk, type EndReason } from './live-session';
+import { costUsd } from '../ai/router';
+import type { QuestionType } from './question-detector';
 import { TicketStore } from './tickets';
 
 export const REALTIME_PATH = '/v1/realtime';
@@ -54,11 +56,11 @@ export class RealtimeGateway implements OnApplicationBootstrap, OnApplicationShu
   private async onUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer) {
     const url = new URL(req.url ?? '/', 'http://localhost');
     if (url.pathname !== REALTIME_PATH) { socket.destroy(); return; }
-    const claims = this.tickets.consume(url.searchParams.get('ticket') ?? '');
+    const claims = await this.tickets.consume(url.searchParams.get('ticket') ?? '');
     this.wss.handleUpgrade(req, socket, head, (ws) => void this.onConnection(ws, claims));
   }
 
-  private async onConnection(ws: WebSocket, claims: ReturnType<TicketStore['consume']>) {
+  private async onConnection(ws: WebSocket, claims: Awaited<ReturnType<TicketStore['consume']>>) {
     if (!claims) return ws.close(CLOSE.INVALID_TICKET, 'invalid ticket');
     // Keep anything the client sends while the session is looked up; it is handed to the session on attach.
     const early: [WebSocket.RawData, boolean][] = [];
@@ -75,6 +77,20 @@ export class RealtimeGateway implements OnApplicationBootstrap, OnApplicationShu
     if (!live || live.isEnded) live = await this.create(claims.sessionId, claims.userId, row.language);
     ws.off('message', hold);
     live.attach(ws, early);
+  }
+
+  /** Answer stream for a live session, with the session's context loaded once and reused. */
+  private contexts = new Map<string, Promise<Awaited<ReturnType<AnswerService['context']>>>>();
+  private async *answerStream(sessionId: string, o: { question: string; type: string; recent: { speaker: string; text: string }[]; style?: 'shorter' | 'longer' | 'star'; signal: AbortSignal }): AsyncIterable<AnswerChunk> {
+    let ctx = this.contexts.get(sessionId);
+    if (!ctx) { ctx = this.answers.context(sessionId); this.contexts.set(sessionId, ctx); ctx.catch(() => this.contexts.delete(sessionId)); }
+    const cached = await ctx;
+    for await (const c of this.answers.stream({ sessionId, question: o.question, type: o.type as QuestionType, recent: o.recent, style: o.style, signal: o.signal, cached, allowStrong: false })) {
+      if (c.type === 'start') {
+        const route = c.info.route;
+        yield { type: 'start', provider: route.provider, model: route.model, tier: c.tier ?? 'FAST', costUsd: (u) => costUsd(route, u) };
+      } else yield c;
+    }
   }
 
   private async create(sessionId: string, userId: string, language: string) {
@@ -94,7 +110,16 @@ export class RealtimeGateway implements OnApplicationBootstrap, OnApplicationShu
         await db.interviewSession.updateMany({ where: { id: sessionId, status: { notIn: ['ENDED', 'FAILED'] } }, data: { status: reason === 'ERROR' ? 'FAILED' : 'ENDED', endedAt: new Date(), billableSeconds } });
       },
       classify: (text) => this.answers.classify(text, { userId, sessionId }),
-      onClosed: () => this.registry.remove(live),
+      answer: (o) => this.answerStream(sessionId, o),
+      saveAnswer: async (a) => {
+        const utt = a.utteranceSeq !== null ? await db.utterance.findUnique({ where: { sessionId_seq: { sessionId, seq: a.utteranceSeq } }, select: { id: true } }) : null;
+        await db.answer.create({ data: {
+          id: a.id, sessionId, utteranceId: utt?.id ?? null, tier: a.tier, model: a.model.slice(0, 120), status: a.status,
+          textEnc: a.text ? new Uint8Array(encrypt(a.text, key)) : null, inputTokens: a.usage?.inputTokens, cachedTokens: a.usage?.cachedTokens,
+          outputTokens: a.usage?.outputTokens, ttftMs: a.ttftMs, costUsd: a.costUsd,
+        } });
+      },
+      onClosed: () => { this.registry.remove(live); this.contexts.delete(sessionId); },
       log: (m) => this.log.warn(`${sessionId}: ${m}`),
     }, this.cfg.REALTIME_AUDIO_AHEAD_MS);
     this.registry.bySession.set(sessionId, live);

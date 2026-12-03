@@ -14,6 +14,7 @@ const question = new TextStreamer($('#question'), { minCharsPerFrame: 2, catchUp
 const heard = new TextStreamer($('#heard'), { minCharsPerFrame: 2, catchUp: 0.3 });
 let session: SessionStateInfo = { state: 'idle', paused: false, sessionId: null };
 let micWarning = '';
+let currentAnswer: string | null = null;
 
 function applySettings(s: LocalSettings) { document.documentElement.style.setProperty('--fs', `${s.overlayFontSize}px`); }
 function banner(msg: string) { const b = $('#banner'); b.hidden = !msg; b.textContent = msg; }
@@ -55,7 +56,32 @@ function onEvent(m: { type: string; data: any }) {
     case 'question.detected':
       question.reset(); question.push(d.text); question.finish();
       heard.reset();
-      if (!d.speculative) { answer.reset(); answer.push('Suggested answers will appear here.'); answer.finish(); }
+      break;
+    case 'answer.start':
+      if (d.question && $('#question').textContent !== d.question) { question.reset(); question.push(d.question); question.finish(); }
+      answer.reset(); stick = true; currentAnswer = d.answerId;
+      $('#answer').classList.remove('stale');
+      setState('Answering', 'live');
+      $<HTMLButtonElement>('#shorter').disabled = true;
+      break;
+    case 'answer.delta':
+      if (d.answerId === currentAnswer) answer.push(d.text);
+      break;
+    case 'answer.done': {
+      if (d.answerId !== currentAnswer) break;
+      answer.finish();
+      $<HTMLButtonElement>('#shorter').disabled = false;
+      const ms = d.fromQuestionEndMs ?? d.ttftMs;
+      $('#metric').textContent = typeof ms === 'number' ? `First words ${(ms / 1000).toFixed(1)} s` : '';
+      if (!session.paused) setState('Listening', 'live');
+      break;
+    }
+    case 'answer.canceled':
+      if (d.answerId === currentAnswer) { answer.finish(); $('#answer').classList.add('stale'); }
+      break;
+    case 'answer.error':
+      answer.finish(); banner(d.message ?? 'Could not get a suggested answer.');
+      if (!session.paused) setState('Listening', 'live');
       break;
     case 'question.retracted':
       question.reset();
@@ -66,7 +92,7 @@ function onEvent(m: { type: string; data: any }) {
       else if (d.state === 'ok') banner(micWarning);
       break;
     case 'error':
-      if (d.code !== 'NOT_AVAILABLE') banner(d.message);
+      banner(d.message);
       break;
     case 'session.ended':
       question.reset(); heard.reset(); answer.reset(); banner('');
@@ -77,7 +103,7 @@ function onEvent(m: { type: string; data: any }) {
 async function init() {
   const info = await bridge.appInfo();
   const keys = (await bridge.hotkeys.get()).keys;
-  $('#hint').textContent = `${prettyKey(keys.pause, info.platform)} pause  ·  ${prettyKey(keys.toggle, info.platform)} hide`;
+  $('#hint').textContent = `${prettyKey(keys.ask, info.platform)} answer  ·  ${prettyKey(keys.shorter, info.platform)} shorter  ·  ${prettyKey(keys.toggle, info.platform)} hide`;
   $('#close').addEventListener('click', () => void bridge.overlay.close());
   applySettings(await bridge.settings.get());
   bridge.settings.onChange((s) => { applySettings(s); void refreshPrivacy(); });
@@ -90,6 +116,8 @@ async function init() {
   });
   $('#stop').addEventListener('click', () => void bridge.session.stop());
   $('#pause').addEventListener('click', () => void bridge.session.togglePause());
+  $('#ask').addEventListener('click', () => { banner(''); void bridge.session.ask(); });
+  $('#shorter').addEventListener('click', () => void bridge.session.restyle('shorter'));
 
   bridge.session.onState(renderSession);
   bridge.session.onEvent(onEvent);

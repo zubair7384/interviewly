@@ -9,7 +9,7 @@ const IPC: typeof Channels = {
   privacyStatus: 'privacy:status', privacySelfTest: 'privacy:selfTest', privacySet: 'privacy:set',
   settingsGet: 'settings:get', settingsSet: 'settings:set', hotkeysGet: 'hotkeys:get', hotkeysSet: 'hotkeys:set',
   hotkey: 'hotkey', overlayOpen: 'overlay:open', overlayClose: 'overlay:close', updateState: 'update:state', appInfo: 'app:info',
-  sessionStart: 'session:start', sessionStop: 'session:stop', sessionPause: 'session:pause', sessionEvent: 'session:event', sessionState: 'session:state',
+  sessionStart: 'session:start', sessionStop: 'session:stop', sessionPause: 'session:pause', sessionAsk: 'session:ask', sessionRestyle: 'session:restyle', sessionCancelAnswer: 'session:cancelAnswer', sessionEvent: 'session:event', sessionState: 'session:state',
   audioLevels: 'audio:levels', audioStatus: 'audio:status', captureCommand: 'capture:command', captureFrame: 'capture:frame',
   captureVad: 'capture:vad', captureLevel: 'capture:level', captureStatus: 'capture:status',
 };
@@ -49,6 +49,9 @@ contextBridge.exposeInMainWorld('interviewly', {
     start: (req: unknown) => ipcRenderer.invoke(IPC.sessionStart, req),
     stop: () => ipcRenderer.invoke(IPC.sessionStop),
     togglePause: () => ipcRenderer.invoke(IPC.sessionPause),
+    ask: (text?: string) => ipcRenderer.invoke(IPC.sessionAsk, text),
+    restyle: (style: string) => ipcRenderer.invoke(IPC.sessionRestyle, style),
+    cancelAnswer: () => ipcRenderer.invoke(IPC.sessionCancelAnswer),
     state: () => ipcRenderer.invoke(IPC.sessionState),
     onEvent: on(IPC.sessionEvent),
     onState: on(IPC.sessionState),

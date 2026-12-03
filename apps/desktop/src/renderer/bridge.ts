@@ -18,6 +18,9 @@ export interface Bridge {
     start(req: SessionStartRequest): Promise<SessionStateInfo>;
     stop(): Promise<SessionStateInfo>;
     togglePause(): Promise<SessionStateInfo>;
+    ask(text?: string): Promise<boolean>;
+    restyle(style: 'shorter' | 'longer' | 'star'): Promise<boolean>;
+    cancelAnswer(): Promise<boolean>;
     state(): Promise<SessionStateInfo>;
     onEvent(cb: (e: { type: string; seq: number; data: any }) => void): Off;
     onState(cb: (s: SessionStateInfo) => void): Off;

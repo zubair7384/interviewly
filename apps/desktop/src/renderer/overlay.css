@@ -53,3 +53,8 @@ html, body { height: 100%; background: var(--ink); color: var(--text); font-size
 .overlay button:disabled { opacity: .45; cursor: default; }
 .overlay button:focus-visible { outline: 3px solid #B9C0F2; outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .bar b { transition: none; } }
+.overlay button:not(.icon) { white-space: nowrap; }
+.controls .push { margin-left: auto; }
+.foot { display: flex; gap: 12px; justify-content: space-between; }
+.foot .metric { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.answer.stale { opacity: .55; }

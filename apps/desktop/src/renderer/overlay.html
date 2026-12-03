@@ -37,12 +37,14 @@
       <div class="meter"><span>You</span><div class="bar"><b id="lvl-2"></b></div></div>
     </div>
     <div class="controls">
-      <button id="pause" type="button">Pause</button>
-      <button id="stop" type="button">End session</button>
+      <button class="primary" id="ask" type="button">Answer now</button>
+      <button id="shorter" type="button" disabled>Shorter</button>
+      <button class="push" id="pause" type="button">Pause</button>
+      <button id="stop" type="button">End</button>
     </div>
   </section>
 
-  <footer class="foot"><span class="hint" id="hint"></span></footer>
+  <footer class="foot"><span class="hint" id="hint"></span><span class="metric" id="metric" aria-live="off"></span></footer>
 </main>
 <script type="module" src="overlay.js"></script>
 </body>
