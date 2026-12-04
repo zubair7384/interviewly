@@ -13,6 +13,7 @@ import { applyHotkeys, DEFAULT_HOTKEYS } from './hotkeys';
 import { startUpdater, type UpdateState } from './updater';
 import { RealtimeClient } from './realtime-client';
 import { SessionController } from './session';
+import { Telemetry } from './telemetry';
 import { IPC, type AuthState, type Hotkeys, type LocalSettings, type SessionStartRequest } from '../shared/ipc';
 
 const SMOKE = process.argv.includes('--smoke');
@@ -31,6 +32,13 @@ let hotkeyStore: JsonStore<Hotkeys>;
 let authState: AuthState = { signedIn: false };
 let updateState: UpdateState = { status: 'idle' };
 let liveSession: SessionController;
+let telemetry: Telemetry | null = null;
+
+// Reliability reporting (milestone 14): uncaught errors are recorded and the app keeps running where it can.
+process.on('uncaughtException', (e) => { console.error(e); telemetry?.track('app.error', { kind: 'uncaughtException', message: e.message, where: 'main' }); });
+process.on('unhandledRejection', (e) => { telemetry?.track('app.error', { kind: 'unhandledRejection', message: e instanceof Error ? e.message : String(e), where: 'main' }); });
+app.on('render-process-gone', (_e, wc, d) => telemetry?.track('renderer.crash', { reason: d.reason, exitCode: d.exitCode, window: wc === overlayWin?.webContents ? 'overlay' : wc === mainWin?.webContents ? 'main' : 'capture' }));
+app.on('child-process-gone', (_e, d) => { if (d.reason !== 'clean-exit') telemetry?.track('child.crash', { type: d.type, reason: d.reason, exitCode: d.exitCode }); });
 
 // ---------------------------------------------------------------- single instance and deep links
 if (!SMOKE && !app.requestSingleInstanceLock()) app.quit();
@@ -167,7 +175,12 @@ app.whenReady().then(async () => {
     client: new RealtimeClient({ apiUrl: API_URL, getToken: () => auth.accessToken(), clientVersion: app.getVersion(), platform: process.platform === 'darwin' ? 'MACOS' : 'WINDOWS' }),
     rendererDir, webPreferences, isTrusted: trusted, overlay: () => overlayWin,
     privacy: () => privacyStatus(overlayWin), log: (m) => console.log(m),
+    telemetry: () => telemetry,
   });
+
+  telemetry = new Telemetry({ apiUrl: API_URL, getToken: () => auth.accessToken(), base: { appVersion: app.getVersion(), platform: process.platform, arch: process.arch } });
+  telemetry.start();
+  telemetry.track('app.start', { packaged: app.isPackaged });
 
   const ses = session.defaultSession;
   ses.setPermissionRequestHandler((wc, permission, cb, details) => cb((details?.requestingUrl ?? wc.getURL()).startsWith(rendererPrefix) && ['media', 'display-capture'].includes(permission)));
@@ -251,6 +264,15 @@ async function smokeCapture() {
   const avg = (a: number[]) => Number((a.slice(1).reduce((x, y) => x + y, 0) / (a.length - 1)).toFixed(1));
   return { micFrames, micAudioSentSeconds: Number((sentMs / 1000).toFixed(1)), vadChanges, statuses, cpuPercentAllProcesses: avg(totals), cpuPercentCaptureRenderer: avg(caps), cores: os.cpus().length };
 }
+
+let flushedOnQuit = false;
+app.on('before-quit', (e) => {
+  if (flushedOnQuit || !telemetry) return;
+  e.preventDefault();
+  flushedOnQuit = true;
+  telemetry.track('app.quit');
+  void Promise.race([telemetry.flush(), new Promise((r) => setTimeout(r, 2000))]).finally(() => app.quit());
+});
 
 app.on('will-quit', () => { try { require('electron').globalShortcut.unregisterAll(); } catch { /* app is quitting */ } });
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });

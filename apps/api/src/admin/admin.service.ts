@@ -58,7 +58,19 @@ export class AdminService {
       aiCostTodayUsd: Number(aiToday._sum.costUsd ?? 0),
       aiRequestsToday: aiToday._count,
       medianAnswerTtftMs: ttfts.length ? ttfts[Math.floor(ttfts.length / 2)] : null,
+      ...(await this.crashFree(now)),
     };
+  }
+
+  /** Share of desktop sessions in the last 7 days with no crash reported during them (milestone 14 target: 99%). */
+  async crashFree(now = new Date()) {
+    const since = new Date(now.getTime() - 7 * 86_400_000);
+    const [started, crashed] = await Promise.all([
+      this.db.$queryRawUnsafe<{ n: bigint }[]>(`SELECT count(DISTINCT props->>'sessionId') n FROM analytics_events WHERE name = 'session.start' AND created_at >= $1 AND props ? 'sessionId'`, since),
+      this.db.$queryRawUnsafe<{ n: bigint }[]>(`SELECT count(DISTINCT props->>'sessionId') n FROM analytics_events WHERE name IN ('app.crash', 'renderer.crash', 'child.crash') AND created_at >= $1 AND props ? 'sessionId'`, since),
+    ]);
+    const s = Number(started[0].n), c = Number(crashed[0].n);
+    return { desktopSessions7d: s, crashedSessions7d: c, crashFreeRate7d: s ? (s - c) / s : null };
   }
 
   async costs(days = 14, now = new Date()) {

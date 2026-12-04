@@ -1,7 +1,7 @@
 import { api } from '@/lib/api';
 import { rupees } from '@/lib/format';
 
-interface Overview { mrrMinor: number; activeSubscribers: number; pastDue: number; trialUsers: number; conversion: number; liveSessionsNow: number; aiCostTodayUsd: number; aiRequestsToday: number; medianAnswerTtftMs: number | null }
+interface Overview { desktopSessions7d: number; crashedSessions7d: number; crashFreeRate7d: number | null; mrrMinor: number; activeSubscribers: number; pastDue: number; trialUsers: number; conversion: number; liveSessionsNow: number; aiCostTodayUsd: number; aiRequestsToday: number; medianAnswerTtftMs: number | null }
 interface Costs { daily: { date: string; aiCostUsd: number; interviewHours: number; costPerHourUsd: number | null }[]; byModel: { provider: string; model: string; requests: number; costUsd: number; avgTtftMs: number | null }[]; topUsers: { userId: string; email: string | null; costUsd: number }[]; note: string }
 
 const usd = (n: number) => `$${n.toFixed(n < 1 ? 4 : 2)}`;
@@ -15,6 +15,7 @@ export default async function AdminOverview() {
         <div><small>Monthly recurring revenue</small><div className="num">{rupees(o.mrrMinor)}</div><small>{o.activeSubscribers} active, {o.pastDue} past due</small></div>
         <div><small>Trial accounts</small><div className="num">{o.trialUsers}</div><small>{(o.conversion * 100).toFixed(1)}% have paid</small></div>
         <div><small>Live sessions now</small><div className="num">{o.liveSessionsNow}</div><small>on this API instance</small></div>
+        <div><small>Crash-free sessions, 7 days</small><div className="num">{o.crashFreeRate7d === null ? '–' : `${(o.crashFreeRate7d * 100).toFixed(1)}%`}</div><small>{o.crashedSessions7d} of {o.desktopSessions7d} desktop sessions had a crash; target 99%</small></div>
         <div><small>AI cost today</small><div className="num">{usd(o.aiCostTodayUsd)}</div><small>{o.aiRequestsToday} requests; median first token {o.medianAnswerTtftMs ?? '–'} ms</small></div>
       </div>
       <section className="panel" aria-labelledby="cost-h">

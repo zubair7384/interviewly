@@ -16,7 +16,8 @@
     "db:migrate": "prisma migrate dev --schema prisma/schema.prisma",
     "db:deploy": "prisma migrate deploy --schema prisma/schema.prisma",
     "db:generate": "prisma generate --schema prisma/schema.prisma",
-    "api:dev": "npm run dev -w @interviewly/api"
+    "api:dev": "npm run dev -w @interviewly/api",
+    "qa": "bash scripts/qa-all.sh"
   },
   "devDependencies": {
     "prisma": "6.19.3",

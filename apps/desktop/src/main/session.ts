@@ -21,18 +21,25 @@ export class SessionController {
     overlay: () => BrowserWindow | null;
     privacy: () => PrivacyStatus;
     log: (m: string) => void;
+    telemetry?: () => import('./telemetry').Telemetry | null;
   }) {
     const c = o.client;
     c.on('event', (e) => this.toOverlay(IPC.sessionEvent, e));
     c.on('state', (state) => this.setInfo({ state }));
     c.on('event', (e) => {
       if (e.type === 'answer.start') this.lastAnswerId = e.data.answerId;
+      const t = o.telemetry?.();
+      if (t && e.type === 'session.ready') { t.currentSessionId = c.sessionId; t.track(e.data.resumed ? 'session.reconnect' : 'session.start'); }
       if (e.type === 'session.ready') {
         const p = o.privacy();
         c.send('privacy.status', { protected: p.protected, method: p.method, selfTest: 'not_run' });
       }
     });
-    c.on('ended', () => { this.command({ type: 'stop' }); this.paused = false; this.setInfo({ state: 'ended', paused: false }); });
+    c.on('ended', (why: { reason?: string }) => {
+      const t = o.telemetry?.();
+      if (t) { t.track('session.end', { reason: why?.reason ?? 'unknown', droppedFrames: c.droppedFrames }); t.currentSessionId = null; }
+      this.command({ type: 'stop' }); this.paused = false; this.setInfo({ state: 'ended', paused: false });
+    });
 
     const on = (channel: string, fn: (...args: any[]) => void) => ipcMain.on(channel, (e, ...args) => { if (o.isTrusted(e)) fn(...args); });
     on(IPC.captureFrame, (channel: Channel, buf: ArrayBuffer, captureMs: number) => {
@@ -41,7 +48,10 @@ export class SessionController {
     });
     on(IPC.captureVad, (channel: Channel, state: 'speech' | 'silence', atMs: number) => c.send('audio.vad', { channel, state, atMs: Math.max(0, Math.round(atMs)) }));
     on(IPC.captureLevel, (levels: unknown) => this.toOverlay(IPC.audioLevels, levels));
-    on(IPC.captureStatus, (s: unknown) => this.toOverlay(IPC.audioStatus, s));
+    on(IPC.captureStatus, (s: { state?: string; message?: string; channel?: number }) => {
+      if (s?.state === 'error') o.telemetry?.()?.track('audio.error', { channel: s.channel ?? null, message: s.message ?? '' });
+      this.toOverlay(IPC.audioStatus, s);
+    });
   }
 
   get state() { return this.info; }

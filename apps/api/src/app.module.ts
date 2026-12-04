@@ -12,6 +12,7 @@ import { FlagsModule } from './flags/flags.service';
 import { AdminModule } from './admin/admin.module';
 import { ReleasesModule } from './releases/releases.controller';
 import { MockModule } from './mock/mock.module';
+import { TelemetryModule } from './telemetry/telemetry.controller';
 
 @Module({
   imports: [
@@ -27,6 +28,7 @@ import { MockModule } from './mock/mock.module';
     AdminModule,
     ReleasesModule,
     MockModule,
+    TelemetryModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: ProblemFilter },
