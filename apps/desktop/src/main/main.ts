@@ -1,8 +1,9 @@
 // Interviewly desktop: app lifecycle, windows, deep-link sign-in, IPC, shortcuts, privacy, updates.
 // Security baseline: context isolation, sandboxed renderers, no Node in renderers, navigation and new
-// windows blocked, strict CSP in the HTML, IPC sender checked against our own files.
-import { app, BrowserWindow, desktopCapturer, ipcMain, session, shell, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron';
-import { createHash } from 'node:crypto';
+// windows blocked, strict CSP in the HTML, IPC sender checked against our own pages. Pages are served from
+// the app:// scheme (not file://) so the GrantFileProtocolExtraPrivileges fuse can be turned off.
+import { app, BrowserWindow, desktopCapturer, ipcMain, net, protocol, session, shell, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron';
+import { createHash, randomUUID } from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -11,6 +12,7 @@ import { JsonStore, KeychainStore } from './secure-store';
 import { privacyStatus, selfTest } from './privacy';
 import { applyHotkeys, DEFAULT_HOTKEYS } from './hotkeys';
 import { startUpdater, type UpdateState } from './updater';
+import { loadBuildConfig } from './build-config';
 import { RealtimeClient } from './realtime-client';
 import { SessionController } from './session';
 import { Telemetry } from './telemetry';
@@ -19,10 +21,23 @@ import { IPC, type AuthState, type Hotkeys, type LocalSettings, type SessionStar
 const SMOKE = process.argv.includes('--smoke');
 // The smoke run captures from Chromium's fake microphone so it needs no hardware or permission prompt.
 if (SMOKE) { app.commandLine.appendSwitch('use-fake-device-for-media-stream'); app.commandLine.appendSwitch('use-fake-ui-for-media-stream'); }
-const API_URL = process.env.INTERVIEWLY_API_URL ?? 'http://127.0.0.1:3000';
-const WEB_URL = process.env.INTERVIEWLY_WEB_URL ?? 'http://localhost:3001';
+const CONFIG = loadBuildConfig();
+const API_URL = CONFIG.apiUrl;
+const WEB_URL = CONFIG.webUrl;
 const rendererDir = path.join(__dirname, '..', 'renderer');
-const rendererPrefix = pathToFileURL(rendererDir).href;
+const rendererPrefix = 'app://bundle/';
+const pageUrl = (name: string) => `${rendererPrefix}${name}`;
+protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
+
+/** Serves files from the renderer folder only; anything outside it is refused. */
+function serveRenderer() {
+  protocol.handle('app', (req) => {
+    const u = new URL(req.url);
+    const file = path.normalize(path.join(rendererDir, decodeURIComponent(u.pathname)));
+    if (u.host !== 'bundle' || !file.startsWith(rendererDir + path.sep)) return new Response('Not found', { status: 404 });
+    return net.fetch(pathToFileURL(file).href);
+  });
+}
 
 let mainWin: BrowserWindow | null = null;
 let overlayWin: BrowserWindow | null = null;
@@ -31,6 +46,7 @@ let settingsStore: JsonStore<LocalSettings>;
 let hotkeyStore: JsonStore<Hotkeys>;
 let authState: AuthState = { signedIn: false };
 let updateState: UpdateState = { status: 'idle' };
+let updater: ReturnType<typeof startUpdater> | null = null;
 let liveSession: SessionController;
 let telemetry: Telemetry | null = null;
 
@@ -73,7 +89,7 @@ function harden(win: BrowserWindow) {
 function createMainWindow() {
   mainWin = new BrowserWindow({ width: 980, height: 700, minWidth: 760, minHeight: 560, show: false, title: 'Interviewly', backgroundColor: '#F5F6FA', webPreferences });
   harden(mainWin);
-  void mainWin.loadFile(path.join(rendererDir, 'app.html'));
+  void mainWin.loadURL(pageUrl('app.html'));
   mainWin.once('ready-to-show', () => { if (!SMOKE) mainWin?.show(); });
   mainWin.on('closed', () => { mainWin = null; });
 }
@@ -90,7 +106,7 @@ function createOverlay() {
   overlayWin.setAlwaysOnTop(true, 'screen-saver');
   overlayWin.setOpacity(s.overlayOpacity);
   harden(overlayWin);
-  void overlayWin.loadFile(path.join(rendererDir, 'overlay.html'));
+  void overlayWin.loadURL(pageUrl('overlay.html'));
   overlayWin.once('ready-to-show', () => { if (!SMOKE) overlayWin?.showInactive(); });
   overlayWin.on('closed', () => { overlayWin = null; });
   return overlayWin;
@@ -103,7 +119,7 @@ function handle(channel: string, fn: (e: IpcMainInvokeEvent, ...args: any[]) => 
 }
 
 function registerIpc() {
-  handle(IPC.appInfo, () => ({ version: app.getVersion(), platform: process.platform, apiUrl: API_URL }));
+  handle(IPC.appInfo, () => ({ version: app.getVersion(), platform: process.platform, apiUrl: API_URL, channel: CONFIG.channel }));
   handle(IPC.authState, () => authState);
   handle(IPC.authSignIn, async () => { setAuth({ signedIn: false, pending: true }); await auth.start(); return true; });
   handle(IPC.authSignOut, async () => { await auth.signOut(); setAuth({ signedIn: false }); return true; });
@@ -139,13 +155,38 @@ function registerIpc() {
   handle(IPC.overlayOpen, () => { createOverlay(); return true; });
   handle(IPC.overlayClose, () => { overlayWin?.close(); return true; });
   handle(IPC.updateState, () => updateState);
-  handle(IPC.sessionStart, async (_e, req: SessionStartRequest) => liveSession.start(req));
+  handle(IPC.updateInstall, () => { if (updateState.status === 'ready') updater?.quitAndInstall(); return true; });
+  handle(IPC.feedbackSend, async (_e, f: unknown) => sendFeedback(f));
+  handle(IPC.sessionStart, async (_e, req: SessionStartRequest) => {
+    if (updateState.required) return { ...liveSession.state, state: 'ended', error: 'This version is no longer supported. Install the update to start a session.' };
+    return liveSession.start(req);
+  });
   handle(IPC.sessionStop, async () => liveSession.stop());
   handle(IPC.sessionPause, () => { liveSession.togglePause(); return liveSession.state; });
   handle(IPC.sessionAsk, (_e, text?: string) => { liveSession.ask(typeof text === 'string' ? text.slice(0, 2000) : undefined); return true; });
   handle(IPC.sessionRestyle, (_e, style: string) => { if (style === 'shorter' || style === 'longer' || style === 'star') liveSession.restyle(style); return true; });
   handle(IPC.sessionCancelAnswer, () => { liveSession.cancelAnswer(); return true; });
   handle(IPC.sessionState, () => liveSession.state);
+}
+
+const FEEDBACK_CATEGORIES = ['ANSWERS', 'AUDIO', 'OVERLAY', 'BILLING', 'SIGN_IN', 'CRASH', 'OTHER'];
+/** Beta feedback (milestone 17): checked here, then sent to the API with the signed-in user's token. */
+async function sendFeedback(raw: unknown): Promise<{ ok: boolean; error?: string }> {
+  const f = (raw ?? {}) as Record<string, unknown>;
+  const rating = Number.isInteger(f.rating) && (f.rating as number) >= 1 && (f.rating as number) <= 5 ? (f.rating as number) : undefined;
+  const category = FEEDBACK_CATEGORIES.includes(String(f.category)) ? String(f.category) : 'OTHER';
+  const message = typeof f.message === 'string' ? f.message.trim().slice(0, 2000) : '';
+  const sessionId = typeof f.sessionId === 'string' && /^[0-9a-f-]{36}$/.test(f.sessionId) ? f.sessionId : (liveSession?.state.sessionId ?? undefined);
+  if (!rating && !message) return { ok: false, error: 'Choose a rating or write a message.' };
+  const token = await auth.accessToken().catch(() => null);
+  if (!token) return { ok: false, error: 'Sign in to send feedback.' };
+  try {
+    const r = await fetch(`${API_URL}/v1/feedback`, {
+      method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+      body: JSON.stringify({ category, source: 'DESKTOP', appVersion: app.getVersion(), platform: process.platform === 'darwin' ? 'MACOS' : 'WINDOWS', ...(rating ? { rating } : {}), ...(message ? { message } : {}), ...(sessionId ? { sessionId } : {}) }),
+    });
+    return r.ok ? { ok: true } : { ok: false, error: r.status === 429 ? 'You have sent a lot of feedback this hour. Try again later.' : 'Could not send feedback. Try again.' };
+  } catch { return { ok: false, error: 'You are offline. Try again when connected.' }; }
 }
 
 function onHotkey(action: string) {
@@ -173,7 +214,7 @@ app.whenReady().then(async () => {
 
   liveSession = new SessionController({
     client: new RealtimeClient({ apiUrl: API_URL, getToken: () => auth.accessToken(), clientVersion: app.getVersion(), platform: process.platform === 'darwin' ? 'MACOS' : 'WINDOWS' }),
-    rendererDir, webPreferences, isTrusted: trusted, overlay: () => overlayWin,
+    pageUrl, webPreferences, isTrusted: trusted, overlay: () => overlayWin,
     privacy: () => privacyStatus(overlayWin), log: (m) => console.log(m),
     telemetry: () => telemetry,
   });
@@ -182,6 +223,7 @@ app.whenReady().then(async () => {
   telemetry.start();
   telemetry.track('app.start', { packaged: app.isPackaged });
 
+  serveRenderer();
   const ses = session.defaultSession;
   ses.setPermissionRequestHandler((wc, permission, cb, details) => cb((details?.requestingUrl ?? wc.getURL()).startsWith(rendererPrefix) && ['media', 'display-capture'].includes(permission)));
   ses.setDisplayMediaRequestHandler((_req, cb) => { desktopCapturer.getSources({ types: ['screen'] }).then((s) => cb({ video: s[0], audio: 'loopback' })).catch(() => cb({})); });
@@ -189,7 +231,10 @@ app.whenReady().then(async () => {
   registerIpc();
   applyHotkeys(hotkeyStore.read(), onHotkey);
   createMainWindow();
-  startUpdater((s) => { updateState = s; mainWin?.webContents.send(IPC.updateState, s); }, process.env.INTERVIEWLY_UPDATE_URL);
+  // A random id per install puts it in a stable staged-rollout bucket; it identifies nothing else.
+  const installStore = new JsonStore<{ id: string }>('install', { id: '' });
+  if (!installStore.read().id) installStore.write({ id: randomUUID() });
+  if (!SMOKE) updater = startUpdater({ apiUrl: API_URL, channel: CONFIG.channel, installId: installStore.read().id, onState: (s) => { updateState = s; mainWin?.webContents.send(IPC.updateState, s); } });
 
   // Restore a session from the keychain without blocking start-up.
   auth.me().then((me) => setAuth({ signedIn: true, email: me.email, name: me.name })).catch(() => setAuth({ signedIn: false }));

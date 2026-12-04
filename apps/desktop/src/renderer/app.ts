@@ -1,5 +1,5 @@
-import { $, bridge, prettyKey, type HotkeyResult } from './bridge.js';
-import type { AuthState, HotkeyAction, Hotkeys } from '../shared/ipc';
+import { $, bridge, prettyKey, type HotkeyResult, type UpdateState } from './bridge.js';
+import type { AuthState, FeedbackInput, HotkeyAction, Hotkeys } from '../shared/ipc';
 
 const LABELS: Record<HotkeyAction, string> = { ask: 'Answer now', shorter: 'Make the answer shorter', toggle: 'Show or hide the assistant', pause: 'Pause or resume listening' };
 let platform = 'darwin';
@@ -119,9 +119,33 @@ async function init() {
     renderKeys(res.keys, res.results);
   });
 
-  const showUpdate = (u: { status: string; message?: string }) => { const el = $('#update'); el.hidden = u.status !== 'ready'; el.textContent = u.message ?? ''; };
+  const showUpdate = (u: UpdateState) => {
+    const el = $('#update');
+    el.hidden = !(u.status === 'ready' || u.required);
+    el.classList.toggle('required', Boolean(u.required));
+    $('#update-text').textContent = u.message ?? (u.required ? 'This version is no longer supported. The update is downloading.' : '');
+    $('#update-install').hidden = u.status !== 'ready';
+  };
   showUpdate(await bridge.updates.state());
   bridge.updates.onChange(showUpdate);
+  $('#update-install').addEventListener('click', () => void bridge.updates.install());
+
+  // Beta feedback (milestone 17).
+  let rating = 0;
+  const stars = [...document.querySelectorAll<HTMLButtonElement>('.star')];
+  stars.forEach((b) => b.addEventListener('click', () => {
+    rating = Number(b.dataset.rating);
+    stars.forEach((x) => x.setAttribute('aria-checked', String(x === b)));
+  }));
+  $('#feedback').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const status = $('#fb-status'), send = $<HTMLButtonElement>('#fb-send'), msg = $<HTMLTextAreaElement>('#fb-message');
+    send.disabled = true; status.textContent = 'Sending…';
+    const r = await bridge.feedback.send({ rating: rating || undefined, category: $<HTMLSelectElement>('#fb-category').value as FeedbackInput['category'], message: msg.value || undefined });
+    send.disabled = false;
+    status.textContent = r.ok ? 'Thank you. We read every message.' : (r.error ?? 'Could not send feedback.');
+    if (r.ok) { msg.value = ''; rating = 0; stars.forEach((x) => x.setAttribute('aria-checked', 'false')); }
+  });
 
   bridge.auth.onChange(renderAuth);
   renderAuth(await bridge.auth.state());

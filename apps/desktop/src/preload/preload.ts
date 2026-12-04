@@ -8,7 +8,7 @@ const IPC: typeof Channels = {
   authState: 'auth:state', authSignIn: 'auth:signIn', authSignOut: 'auth:signOut', authChanged: 'auth:changed',
   privacyStatus: 'privacy:status', privacySelfTest: 'privacy:selfTest', privacySet: 'privacy:set',
   settingsGet: 'settings:get', settingsSet: 'settings:set', hotkeysGet: 'hotkeys:get', hotkeysSet: 'hotkeys:set',
-  hotkey: 'hotkey', overlayOpen: 'overlay:open', overlayClose: 'overlay:close', updateState: 'update:state', appInfo: 'app:info',
+  hotkey: 'hotkey', overlayOpen: 'overlay:open', overlayClose: 'overlay:close', updateState: 'update:state', updateInstall: 'update:install', feedbackSend: 'feedback:send', appInfo: 'app:info',
   sessionStart: 'session:start', sessionStop: 'session:stop', sessionPause: 'session:pause', sessionAsk: 'session:ask', sessionRestyle: 'session:restyle', sessionCancelAnswer: 'session:cancelAnswer', sessionEvent: 'session:event', sessionState: 'session:state',
   audioLevels: 'audio:levels', audioStatus: 'audio:status', captureCommand: 'capture:command', captureFrame: 'capture:frame',
   captureVad: 'capture:vad', captureLevel: 'capture:level', captureStatus: 'capture:status',
@@ -44,7 +44,8 @@ contextBridge.exposeInMainWorld('interviewly', {
     onPress: on(IPC.hotkey),
   },
   overlay: { open: () => ipcRenderer.invoke(IPC.overlayOpen), close: () => ipcRenderer.invoke(IPC.overlayClose) },
-  updates: { state: () => ipcRenderer.invoke(IPC.updateState), onChange: on(IPC.updateState) },
+  updates: { state: () => ipcRenderer.invoke(IPC.updateState), onChange: on(IPC.updateState), install: () => ipcRenderer.invoke(IPC.updateInstall) },
+  feedback: { send: (f: unknown) => ipcRenderer.invoke(IPC.feedbackSend, f) },
   session: {
     start: (req: unknown) => ipcRenderer.invoke(IPC.sessionStart, req),
     stop: () => ipcRenderer.invoke(IPC.sessionStop),

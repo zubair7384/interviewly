@@ -53,7 +53,14 @@ section { max-width: 720px; display: flex; flex-direction: column; gap: 16px; }
 .chip.warn { background: var(--warn-wash); color: var(--warn-ink); border-color: transparent; }
 .status { color: var(--ink-2); font-size: 14px; min-height: 1.4em; }
 .error { color: var(--madder); background: var(--madder-wash); padding: 10px 12px; border-radius: 6px; font-size: 14px; }
-.update { background: var(--indigo-wash); padding: 10px 14px; border-radius: 8px; font-size: 14px; }
+.update { background: var(--indigo-wash); padding: 10px 14px; border-radius: 8px; font-size: 14px; display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.update.required { background: var(--warn-wash); color: var(--warn-ink); }
+.stars { display: flex; gap: 8px; }
+.star { width: 40px; height: 40px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); font: inherit; font-weight: 700; color: var(--ink-3); cursor: pointer; }
+.star[aria-checked="true"] { background: var(--indigo); border-color: var(--indigo); color: #fff; }
+.star:focus-visible { outline: 2px solid var(--indigo); outline-offset: 2px; }
+.stack { display: grid; gap: 6px; font-weight: 600; }
+.stack select, .stack textarea { font: inherit; font-weight: 400; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: inherit; resize: vertical; }
 
 .switch { display: flex; gap: 10px; align-items: center; font-weight: 600; }
 .switch input { width: 18px; height: 18px; accent-color: var(--indigo); }

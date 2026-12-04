@@ -15,6 +15,8 @@ export const IPC = {
   overlayOpen: 'overlay:open',
   overlayClose: 'overlay:close',
   updateState: 'update:state',
+  updateInstall: 'update:install',
+  feedbackSend: 'feedback:send',
   appInfo: 'app:info',
   sessionStart: 'session:start',
   sessionStop: 'session:stop',
@@ -48,6 +50,8 @@ export interface PrivacyStatus {
   reliable: boolean;
   note: string;
 }
+
+export interface FeedbackInput { rating?: number; category: 'ANSWERS' | 'AUDIO' | 'OVERLAY' | 'BILLING' | 'SIGN_IN' | 'CRASH' | 'OTHER'; message?: string; sessionId?: string }
 
 export interface LocalSettings {
   hideFromScreenShare: boolean;

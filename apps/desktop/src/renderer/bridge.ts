@@ -1,19 +1,20 @@
 // Types for the preload bridge (window.interviewly).
-import type { AuthState, HotkeyAction, Hotkeys, LocalSettings, PrivacyStatus, SessionStartRequest, SessionStateInfo } from '../shared/ipc';
+import type { AuthState, FeedbackInput, HotkeyAction, Hotkeys, LocalSettings, PrivacyStatus, SessionStartRequest, SessionStateInfo } from '../shared/ipc';
 
 export type HotkeyResult = { action: HotkeyAction; accelerator: string; ok: boolean; reason?: string };
 export type SelfTest = { ran: false; reason: string } | { ran: true; visibleInCapture: boolean; overlayColourShare: number };
-export type UpdateState = { status: string; version?: string; message?: string };
+export type UpdateState = { status: string; version?: string; message?: string; required?: boolean };
 type Off = () => void;
 
 export interface Bridge {
-  appInfo(): Promise<{ version: string; platform: string; apiUrl: string }>;
+  appInfo(): Promise<{ version: string; platform: string; apiUrl: string; channel: 'STABLE' | 'BETA' }>;
   auth: { state(): Promise<AuthState>; signIn(): Promise<boolean>; signOut(): Promise<boolean>; onChange(cb: (s: AuthState) => void): Off };
   privacy: { status(): Promise<PrivacyStatus>; selfTest(): Promise<SelfTest>; set(on: boolean): Promise<PrivacyStatus> };
   settings: { get(): Promise<LocalSettings>; set(p: Partial<LocalSettings>): Promise<LocalSettings>; onChange(cb: (s: LocalSettings) => void): Off };
   hotkeys: { get(): Promise<{ keys: Hotkeys; results: HotkeyResult[] }>; set(k: Hotkeys): Promise<{ keys: Hotkeys; results: HotkeyResult[] }>; onPress(cb: (a: HotkeyAction) => void): Off };
   overlay: { open(): Promise<boolean>; close(): Promise<boolean> };
-  updates: { state(): Promise<UpdateState>; onChange(cb: (s: UpdateState) => void): Off };
+  updates: { state(): Promise<UpdateState>; onChange(cb: (s: UpdateState) => void): Off; install(): Promise<boolean> };
+  feedback: { send(f: FeedbackInput): Promise<{ ok: boolean; error?: string }> };
   session: {
     start(req: SessionStartRequest): Promise<SessionStateInfo>;
     stop(): Promise<SessionStateInfo>;

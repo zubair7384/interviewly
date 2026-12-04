@@ -15,7 +15,8 @@ export class SessionController {
 
   constructor(private readonly o: {
     client: RealtimeClient;
-    rendererDir: string;
+    /** URL of one of our renderer pages, e.g. pageUrl('capture.html'). */
+    pageUrl: (name: string) => string;
     webPreferences: Electron.WebPreferences;
     isTrusted: (e: IpcMainEvent) => boolean;
     overlay: () => BrowserWindow | null;
@@ -101,7 +102,7 @@ export class SessionController {
     this.capture.webContents.on('will-navigate', (e) => e.preventDefault());
     this.capture.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     this.capture.on('closed', () => { this.capture = null; });
-    await this.capture.loadFile(path.join(this.o.rendererDir, 'capture.html'));
+    await this.capture.loadURL(this.o.pageUrl('capture.html'));
   }
 
   private command(c: unknown) { if (this.capture && !this.capture.isDestroyed()) this.capture.webContents.send(IPC.captureCommand, c); }

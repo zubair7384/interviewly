@@ -58,7 +58,42 @@
         </div>
       </div>
 
-      <p class="update" id="update" hidden></p>
+      <div class="update" id="update" hidden>
+        <p id="update-text"></p>
+        <button class="btn primary" id="update-install" type="button" hidden>Restart and update</button>
+      </div>
+
+      <form class="panel" id="feedback">
+        <div>
+          <h2 class="h3">How is the beta going?</h2>
+          <p class="muted">Tell us what worked and what did not. Your last session is attached so we can look into it; nothing you heard or said is sent.</p>
+        </div>
+        <div class="stars" role="radiogroup" aria-label="Rating, 1 to 5">
+          <button type="button" class="star" role="radio" aria-checked="false" data-rating="1" aria-label="1, poor">1</button>
+          <button type="button" class="star" role="radio" aria-checked="false" data-rating="2" aria-label="2">2</button>
+          <button type="button" class="star" role="radio" aria-checked="false" data-rating="3" aria-label="3">3</button>
+          <button type="button" class="star" role="radio" aria-checked="false" data-rating="4" aria-label="4">4</button>
+          <button type="button" class="star" role="radio" aria-checked="false" data-rating="5" aria-label="5, great">5</button>
+        </div>
+        <label class="stack">What is it about?
+          <select id="fb-category">
+            <option value="ANSWERS">Suggested answers</option>
+            <option value="AUDIO">Hearing the interview</option>
+            <option value="OVERLAY">The assistant window</option>
+            <option value="SIGN_IN">Signing in</option>
+            <option value="BILLING">Hours and payments</option>
+            <option value="CRASH">The app closed or froze</option>
+            <option value="OTHER" selected>Something else</option>
+          </select>
+        </label>
+        <label class="stack">Details (optional)
+          <textarea id="fb-message" rows="3" maxlength="2000" placeholder="What happened, and what did you expect?"></textarea>
+        </label>
+        <div class="row actions">
+          <button class="btn primary" id="fb-send" type="submit">Send feedback</button>
+          <p class="status" id="fb-status" role="status"></p>
+        </div>
+      </form>
     </section>
 
     <!-- Settings -->

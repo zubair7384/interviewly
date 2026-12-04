@@ -10,13 +10,23 @@
     "start:mac": "npm run build && open -n ../../node_modules/electron/dist/Electron.app --args \"$PWD\"",
     "smoke": "npm run build && electron . --smoke",
     "test": "tsc -p tsconfig.main.json && tsc -p tsconfig.renderer.json && node --test test/*.test.mjs",
-    "typecheck": "tsc -p tsconfig.main.json --noEmit && tsc -p tsconfig.renderer.json --noEmit"
+    "typecheck": "tsc -p tsconfig.main.json --noEmit && tsc -p tsconfig.renderer.json --noEmit",
+    "package": "npm run build && electron-builder --config electron-builder.config.cjs --publish never",
+    "package:mac": "npm run build && electron-builder --config electron-builder.config.cjs --mac --publish never",
+    "package:win": "npm run build && electron-builder --config electron-builder.config.cjs --win --publish never",
+    "verify:package": "node scripts/verify-package.mjs"
   },
   "dependencies": {
-    "electron-updater": "6.8.12",
-    "@interviewly/contracts": "0.1.0"
+    "@interviewly/contracts": "0.1.0",
+    "electron-updater": "6.8.12"
   },
   "devDependencies": {
-    "electron": "45.3.4"
+    "@electron/asar": "3.4.1",
+    "@electron/fuses": "2.1.3",
+    "electron": "45.3.4",
+    "electron-builder": "26.18.1"
+  },
+  "author": {
+    "name": "Interviewly"
   }
 }
