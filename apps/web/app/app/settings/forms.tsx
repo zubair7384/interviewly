@@ -40,7 +40,8 @@ export function DeleteAccount() {
     <section className="panel danger-zone" aria-labelledby="del-h">
       <div className="panel-head"><h2 className="h3" id="del-h">Delete account</h2></div>
       <form className="form panel-body" action={action}>
-        <p className="muted">Deletes your account, resumes, transcripts and answers. This cannot be undone.</p>
+        <p className="muted">Deletes your account, resumes, transcripts and answers now. Payment records are kept, without your name or email, because the law requires them. This cannot be undone.</p>
+        <p className="small"><a href="/app/settings/export" download>Download my data first</a> (a JSON file with everything we hold about you).</p>
         <Field label='Type DELETE to confirm' name="confirm" state={state} autoComplete="off" />
         <ErrorAlert state={state} />
         <Submit className="btn btn-danger" pendingText="Deleting…">Delete my account</Submit>

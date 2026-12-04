@@ -13,6 +13,7 @@ import { AdminModule } from './admin/admin.module';
 import { ReleasesModule } from './releases/releases.controller';
 import { MockModule } from './mock/mock.module';
 import { TelemetryModule } from './telemetry/telemetry.controller';
+import { PrivacyModule } from './privacy/privacy.module';
 
 @Module({
   imports: [
@@ -29,6 +30,7 @@ import { TelemetryModule } from './telemetry/telemetry.controller';
     ReleasesModule,
     MockModule,
     TelemetryModule,
+    PrivacyModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: ProblemFilter },

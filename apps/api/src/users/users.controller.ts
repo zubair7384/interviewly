@@ -36,17 +36,6 @@ export class UsersController {
     return this.auth.publicUser(await this.db.user.update({ where: { id: u.id }, data: d }));
   }
 
-  /** Starts deletion: the account is closed now; a background job hard-deletes data within 30 days (milestone 10). */
-  @Delete() @HttpCode(202)
-  async remove(@CurrentUser() u: AuthUser) {
-    await this.db.$transaction([
-      this.db.user.update({ where: { id: u.id }, data: { status: 'DELETED', deletedAt: new Date() } }),
-      this.db.refreshToken.updateMany({ where: { userId: u.id, revokedAt: null }, data: { revokedAt: new Date() } }),
-      this.db.device.updateMany({ where: { userId: u.id, revokedAt: null }, data: { revokedAt: new Date() } }),
-    ]);
-    await this.audit.record('user.deletion_requested', { actorId: u.id, targetType: 'user', targetId: u.id });
-    return { status: 'scheduled' };
-  }
 
   @Get('settings')
   async settings(@CurrentUser() u: AuthUser) {

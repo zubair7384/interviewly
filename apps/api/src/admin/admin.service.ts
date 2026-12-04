@@ -14,6 +14,7 @@ import type { PaymentGateway } from '../billing/gateways/types';
 import { allocate, spendable, type LedgerRow } from '../billing/ledger';
 import { SessionRegistry } from '../realtime/realtime.gateway';
 import { AiRouter } from '../ai/router';
+import { PrivacyService } from '../privacy/privacy.service';
 
 const MONTHLY_FACTOR: Record<string, number> = { MONTH: 1, YEAR: 1 / 12, ONE_TIME: 0 };
 const day = (d: Date) => d.toISOString().slice(0, 10);
@@ -29,6 +30,7 @@ export class AdminService {
     @Inject(PAYMENT_GATEWAY) private readonly gateway: PaymentGateway,
     private readonly registry: SessionRegistry,
     private readonly router: AiRouter,
+    private readonly privacy: PrivacyService,
   ) {}
 
   private log(actorId: string, action: string, targetType: string, targetId: string | null, reason: string, meta: Record<string, unknown> = {}) {
@@ -200,15 +202,10 @@ export class AdminService {
   }
 
   async deleteUser(actorId: string, userId: string, reason: string) {
-    const u = await this.mustExist(userId);
-    await this.db.$transaction([
-      this.db.user.update({ where: { id: userId }, data: { status: 'DELETED', deletedAt: new Date(), email: `deleted-${userId}@deleted.invalid`, name: null, passwordHash: null, mfaSecretEnc: null } }),
-      this.db.refreshToken.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: new Date() } }),
-      this.db.document.updateMany({ where: { userId }, data: { deletedAt: new Date(), textEnc: null } }),
-    ]);
-    await this.registry.byUser.get(userId)?.end('SUSPENDED');
-    await this.log(actorId, 'user_deleted', 'user', userId, reason, { emailHash: sha256(u.email) });
+    await this.mustExist(userId);
+    await this.privacy.deleteAccount(userId, actorId, reason);
   }
+
 
   // ------------------------------------------------------------ payments and webhooks
   async payments(status?: string) {

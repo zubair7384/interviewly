@@ -189,10 +189,10 @@ describe('password reset and account deletion', () => {
 
   it('closes the account on deletion', async () => {
     const t = await signUp('delete@example.com');
-    expect((await call('DELETE', '/v1/me', undefined, t.accessToken)).status).toBe(202);
+    expect((await call('DELETE', '/v1/me', undefined, t.accessToken)).status).toBe(200);
     expect((await call('GET', '/v1/me', undefined, t.accessToken)).status).toBe(401);
     expect((await call('POST', '/v1/auth/login', { email: 'delete@example.com', password: 'correct horse battery' })).status).toBe(401);
-    expect(await db.auditLog.count({ where: { action: 'user.deletion_requested' } })).toBe(1);
+    expect(await db.auditLog.count({ where: { action: 'privacy.account_deleted' } })).toBeGreaterThanOrEqual(1);
   });
 });
 

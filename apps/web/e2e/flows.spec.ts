@@ -249,6 +249,11 @@ test('delete account asks for confirmation, then signs out', async ({ page }) =>
   await signUpAndVerify(page, email);
   await signIn(page, email);
   await page.goto('/app/settings');
+  // Download my data first.
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'Download my data first' }).click()]);
+  expect(download.suggestedFilename()).toMatch(/^interviewly-data-\d{4}-\d{2}-\d{2}\.json$/);
+  const data = JSON.parse(readFileSync((await download.path())!, 'utf8'));
+  expect(data.account.email).toBe(email);
   await page.getByRole('button', { name: 'Delete my account' }).click();
   await expect(page.getByRole('region', { name: 'Delete account' }).locator('.alert-error')).toContainText('Type DELETE');
   await page.getByLabel('Type DELETE to confirm').fill('DELETE');
