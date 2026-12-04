@@ -14,6 +14,7 @@ import { ReleasesModule } from './releases/releases.controller';
 import { MockModule } from './mock/mock.module';
 import { TelemetryModule } from './telemetry/telemetry.controller';
 import { PrivacyModule } from './privacy/privacy.module';
+import { FeedbackModule } from './feedback/feedback.module';
 
 @Module({
   imports: [
@@ -31,6 +32,7 @@ import { PrivacyModule } from './privacy/privacy.module';
     MockModule,
     TelemetryModule,
     PrivacyModule,
+    FeedbackModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: ProblemFilter },

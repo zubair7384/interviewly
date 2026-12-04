@@ -29,3 +29,6 @@ packages/contracts/src/*.js
 packages/contracts/src/*.js.map
 packages/contracts/src/*.d.ts
 apps/web/e2e/fixtures/speech.wav
+
+# Desktop installers
+apps/desktop/release/

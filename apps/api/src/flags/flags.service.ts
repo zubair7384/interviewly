@@ -10,6 +10,8 @@ export const FLAG_DEFAULTS = {
   'ai.auto_answer': true,
   /** New accounts can sign up. */
   'signup.open': true,
+  /** Invite codes, comma-separated, that still allow a sign-up while signup.open is off (invite-only beta). */
+  'signup.invite_codes': '',
   /** Message shown on the dashboard and in the desktop app, or empty. */
   'notice.banner': '',
 } as const satisfies Record<string, boolean | string | number>;

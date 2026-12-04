@@ -29,8 +29,19 @@ export class AuthService {
     private readonly flags: FlagsService,
   ) {}
 
+  /** Sign-ups are open, or closed with invite codes (invite-only beta). Returns the invite code used, if any. */
+  private async checkSignupOpen(code?: string): Promise<string | null> {
+    if (await this.flags.get('signup.open')) return null;
+    const codes = String(await this.flags.get('signup.invite_codes') ?? '').split(',').map((c) => c.trim().toUpperCase()).filter(Boolean);
+    const given = (code ?? '').trim().toUpperCase();
+    const match = given ? codes.find((c) => safeEqual(c, given)) : undefined;
+    if (match) return match;
+    if (codes.length) throw new AppError(403, ErrorCode.FORBIDDEN, given ? 'That invite code is not valid. Check it and try again.' : 'Sign-ups are invite-only during the beta. Enter your invite code.');
+    throw new AppError(403, ErrorCode.FORBIDDEN, 'Sign-ups are paused for the moment. Try again later.');
+  }
+
   async register(dto: RegisterRequest, ip?: string) {
-    if (!(await this.flags.get('signup.open'))) throw new AppError(403, ErrorCode.FORBIDDEN, 'Sign-ups are paused for the moment. Try again later.');
+    const invite = await this.checkSignupOpen(dto.inviteCode);
     const passwordHash = await argon2.hash(dto.password, ARGON);
     let user;
     try {
@@ -46,7 +57,7 @@ export class AuthService {
       throw e;
     }
     await this.sendEmailToken(user.id, user.email, 'VERIFY_EMAIL');
-    await this.audit.record('user.registered', { actorId: user.id, targetType: 'user', targetId: user.id, ip });
+    await this.audit.record('user.registered', { actorId: user.id, targetType: 'user', targetId: user.id, ip, ...(invite ? { meta: { inviteCode: invite } } : {}) });
     return this.publicUser(user);
   }
 

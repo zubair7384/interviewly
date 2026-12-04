@@ -217,6 +217,7 @@ model User {
   auditLogs         AuditLog[]         @relation("AuditActor")
   emailTokens       EmailToken[]
   desktopCodes      DesktopAuthCode[]
+  feedback          Feedback[]
 
   @@map("users")
 }
@@ -664,6 +665,44 @@ model AppRelease {
 
   @@unique([platform, arch, version, channel])
   @@map("app_releases")
+}
+
+enum FeedbackCategory {
+  ANSWERS
+  AUDIO
+  OVERLAY
+  BILLING
+  SIGN_IN
+  CRASH
+  OTHER
+}
+
+enum FeedbackStatus {
+  NEW
+  TRIAGED
+  FIXED
+  WONT_FIX
+}
+
+/// Beta feedback (milestone 17). The message is user-written free text, so it is encrypted like other content.
+model Feedback {
+  id         String           @id @default(uuid()) @db.Uuid
+  userId     String?          @map("user_id") @db.Uuid
+  sessionId  String?          @map("session_id") @db.Uuid
+  rating     Int?
+  category   FeedbackCategory
+  messageEnc Bytes?           @map("message_enc")
+  source     String
+  appVersion String?          @map("app_version")
+  platform   String?
+  status     FeedbackStatus   @default(NEW)
+  issueRef   String?          @map("issue_ref")
+  createdAt  DateTime         @default(now()) @map("created_at")
+  user       User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([category, createdAt])
+  @@map("feedback")
 }
 
 model AuditLog {

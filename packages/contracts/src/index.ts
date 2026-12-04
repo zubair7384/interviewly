@@ -9,6 +9,8 @@ export const RegisterRequest = z.object({
   password: Password,
   name: z.string().trim().min(1).max(100).optional(),
   acceptTermsVersion: z.string().min(1).max(32),
+  /** Needed while sign-ups are closed (invite-only beta). */
+  inviteCode: z.string().trim().max(40).optional(),
 });
 export type RegisterRequest = z.infer<typeof RegisterRequest>;
 

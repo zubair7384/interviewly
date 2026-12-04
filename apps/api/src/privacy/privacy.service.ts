@@ -1,7 +1,7 @@
 // Personal data rights and retention (plan section 13; milestone 16: data export and deletion verified).
 // - Export: everything we hold about a user, decrypted, in one JSON document.
 // - Deletion: content is removed at once (resumes, job descriptions, transcripts, answers, reports, custom
-//   instructions, two-factor secret, devices, tokens); the account row is anonymised so the email can be
+//   instructions, feedback messages, two-factor secret, devices, tokens); the account row is anonymised so the email can be
 //   used again. Payments, subscriptions, the hour ledger and the audit log are kept, attached to the
 //   anonymised account, because accounting and dispute handling need them.
 // - Retention: transcripts, answers and reports are removed once a session is older than the user's
@@ -32,13 +32,14 @@ export class PrivacyService {
   async export(userId: string) {
     const u = await this.db.user.findUnique({ where: { id: userId }, include: { settings: true, devices: true } });
     if (!u || u.status === 'DELETED') throw notFound('User');
-    const [docs, sessions, payments, subs, ledger, consents] = await Promise.all([
+    const [docs, sessions, payments, subs, ledger, consents, feedback] = await Promise.all([
       this.db.document.findMany({ where: { userId, deletedAt: null } }),
       this.db.interviewSession.findMany({ where: { userId }, include: { utterances: { orderBy: { seq: 'asc' } }, answers: { orderBy: { createdAt: 'asc' } }, report: true }, orderBy: { createdAt: 'asc' } }),
       this.db.payment.findMany({ where: { userId }, include: { plan: true }, orderBy: { createdAt: 'asc' } }),
       this.db.subscription.findMany({ where: { userId }, include: { plan: true } }),
       this.db.minuteLedger.findMany({ where: { userId }, orderBy: { createdAt: 'asc' } }),
       this.db.consentRecord.findMany({ where: { userId }, orderBy: { acceptedAt: 'asc' } }),
+      this.db.feedback.findMany({ where: { userId }, orderBy: { createdAt: 'asc' } }),
     ]);
     await this.audit.record('privacy.exported', { actorId: userId, targetType: 'user', targetId: userId });
     const key = this.cfg.dataKey;
@@ -58,6 +59,7 @@ export class PrivacyService {
       subscriptions: subs.map((s) => ({ plan: s.plan.name, status: s.status, currentPeriodEnd: s.currentPeriodEnd, cancelAtPeriodEnd: s.cancelAtPeriodEnd })),
       hourLedger: ledger.map((l) => ({ deltaSeconds: l.deltaSeconds, reason: l.reason, expiresAt: l.expiresAt, createdAt: l.createdAt })),
       consents: consents.map((c) => ({ type: c.type, policyVersion: c.policyVersion, acceptedAt: c.acceptedAt })),
+      feedback: feedback.map((f) => ({ rating: f.rating, category: f.category, message: this.dec(f.messageEnc), status: f.status, createdAt: f.createdAt })),
     };
   }
 
@@ -82,6 +84,8 @@ export class PrivacyService {
       this.db.refreshToken.deleteMany({ where: { userId } }),
       this.db.device.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: now } }),
       this.db.emailToken.deleteMany({ where: { userId } }),
+      // Feedback stays for product statistics, without the message and detached from the account.
+      this.db.feedback.updateMany({ where: { userId }, data: { messageEnc: null, userId: null, sessionId: null } }),
       this.db.user.update({ where: { id: userId }, data: { status: 'DELETED', deletedAt: now, email: `deleted-${userId}@deleted.invalid`, name: null, passwordHash: null, mfaSecretEnc: null, country: null } }),
     ]);
     await this.audit.record(actorId === userId ? 'privacy.account_deleted' : 'admin.user_deleted', { actorId: actorId === userId ? null : actorId, targetType: 'user', targetId: userId, reason: reason ?? undefined, meta: { emailHash: sha256(u.email) } });
