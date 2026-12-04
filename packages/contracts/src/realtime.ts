@@ -18,6 +18,8 @@ export interface Envelope<T = unknown> { v: number; type: string; id: string; se
 // ---------------------------------------------------------------- audio frames
 export interface AudioFrame { channel: Channel; seq: number; captureMs: number; pcm: Int16Array }
 
+const LITTLE_ENDIAN = new Uint8Array(new Uint16Array([1]).buffer)[0] === 1;
+
 export function encodeAudioFrame(f: AudioFrame): Uint8Array {
   const out = new Uint8Array(AUDIO_HEADER_BYTES + f.pcm.byteLength);
   const view = new DataView(out.buffer);
@@ -25,7 +27,8 @@ export function encodeAudioFrame(f: AudioFrame): Uint8Array {
   view.setUint8(1, f.channel);
   view.setUint32(2, f.seq >>> 0, false);
   view.setBigUint64(6, BigInt(Math.max(0, Math.round(f.captureMs))), false);
-  for (let i = 0; i < f.pcm.length; i++) view.setInt16(AUDIO_HEADER_BYTES + i * 2, f.pcm[i], true);
+  if (LITTLE_ENDIAN) out.set(new Uint8Array(f.pcm.buffer, f.pcm.byteOffset, f.pcm.byteLength), AUDIO_HEADER_BYTES);
+  else for (let i = 0; i < f.pcm.length; i++) view.setInt16(AUDIO_HEADER_BYTES + i * 2, f.pcm[i], true);
   return out;
 }
 
@@ -38,8 +41,16 @@ export function decodeAudioFrame(buf: ArrayBuffer | Uint8Array): AudioFrame {
   if (channel !== CHANNEL.SYSTEM && channel !== CHANNEL.MIC) throw new Error('Unknown audio channel.');
   const samples = (bytes.byteLength - AUDIO_HEADER_BYTES) / 2;
   if (samples > SAMPLE_RATE / 10 * 1.05) throw new Error('Audio frame longer than 100 ms.');
-  const pcm = new Int16Array(samples);
-  for (let i = 0; i < samples; i++) pcm[i] = view.getInt16(AUDIO_HEADER_BYTES + i * 2, true);
+  let pcm: Int16Array;
+  if (LITTLE_ENDIAN) {
+    // Fast path: copy the samples in one go (the wire format is little-endian, like nearly every CPU).
+    const copy = new Uint8Array(samples * 2);
+    copy.set(bytes.subarray(AUDIO_HEADER_BYTES, AUDIO_HEADER_BYTES + samples * 2));
+    pcm = new Int16Array(copy.buffer);
+  } else {
+    pcm = new Int16Array(samples);
+    for (let i = 0; i < samples; i++) pcm[i] = view.getInt16(AUDIO_HEADER_BYTES + i * 2, true);
+  }
   return { channel: channel as Channel, seq: view.getUint32(2, false), captureMs: Number(view.getBigUint64(6, false)), pcm };
 }
 

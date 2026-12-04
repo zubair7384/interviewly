@@ -12,7 +12,8 @@
     "test:unit": "jest --runInBand --testPathPatterns unit",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test:soak": "node --expose-gc ../../node_modules/jest/bin/jest.js --runInBand test/soak",
-    "eval": "tsc -p tsconfig.eval.json && node dist-eval/eval/run-eval.js"
+    "eval": "tsc -p tsconfig.eval.json && node dist-eval/eval/run-eval.js",
+    "load": "tsc -p tsconfig.eval.json && node dist-eval/load/realtime-load.js"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.10.0",
