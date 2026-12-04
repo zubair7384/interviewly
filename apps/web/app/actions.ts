@@ -143,3 +143,25 @@ export async function mfaEnable(_: FormState, f: FormData): Promise<FormState> {
     return { ok: true, message: 'Two-factor sign-in is on. Next time you sign in, enter a code from the app.' };
   } catch (e) { return { ...fail(e), data: { secret: str(f, 'secret') } }; }
 }
+
+export async function startMock(_: FormState, f: FormData): Promise<FormState> {
+  let id: string;
+  try {
+    const r = await api<{ session: { id: string } }>('/v1/mock-sessions', { body: {
+      focus: str(f, 'focus') || 'mixed', count: Number(str(f, 'count') || 5),
+      resumeId: str(f, 'resumeId') || undefined, jobId: str(f, 'jobId') || undefined, role: str(f, 'role') || undefined,
+    } });
+    id = r.session.id;
+  } catch (e) { return fail(e); }
+  redirect(`/app/mock/${id}`);
+}
+
+/** A fresh single-use ticket (60 seconds) for the browser to open the real-time socket. */
+export async function mockTicket(id: string): Promise<{ url: string; ticket: string }> {
+  return api(`/v1/mock-sessions/${encodeURIComponent(id)}/ticket`, { body: {} });
+}
+
+export async function finishMock(id: string) {
+  await api(`/v1/mock-sessions/${encodeURIComponent(id)}/finish`, { body: {} });
+  redirect(`/app/mock/${id}/report`);
+}

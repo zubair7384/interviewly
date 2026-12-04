@@ -12,7 +12,7 @@ export class BillingScheduler implements OnApplicationBootstrap, OnApplicationSh
   private timer: NodeJS.Timeout | null = null;
   constructor(@Inject(APP_CONFIG) private readonly cfg: AppConfig, private readonly billing: BillingService) {}
   onApplicationBootstrap() {
-    if (this.cfg.NODE_ENV === 'test') return;
+    if (this.cfg.NODE_ENV === 'test' || process.env.BILLING_SCHEDULER === '0') return;
     const run = () => this.billing.sweep().catch((e) => this.log.error(`sweep failed: ${(e as Error).message}`));
     this.timer = setInterval(run, 3_600_000);
     this.timer.unref();

@@ -18,7 +18,7 @@ export default async function SessionsPage({ searchParams }: { searchParams: Pro
             <thead><tr><th>Session</th><th>Type</th><th>When</th><th>Length</th><th>Status</th></tr></thead>
             <tbody>{page.items.map((s) => (
               <tr key={s.id}>
-                <td><div className="strong"><a href={`/app/sessions/${s.id}`}>{[s.company, s.role].filter(Boolean).join(', ') || 'Untitled session'}</a></div></td>
+                <td><div className="strong"><a href={s.mode === 'MOCK' ? `/app/mock/${s.id}/report` : `/app/sessions/${s.id}`}>{[s.company, s.role].filter(Boolean).join(', ') || 'Untitled session'}</a></div></td>
                 <td><span className={s.mode === 'LIVE' ? 'tag tag-indigo' : 'tag tag-plain'}>{s.mode === 'LIVE' ? 'Live' : 'Mock'}</span></td>
                 <td>{when(s.createdAt)}</td><td>{duration(s.billableSeconds)}</td><td>{STATUS_LABEL[s.status] ?? s.status}</td>
               </tr>

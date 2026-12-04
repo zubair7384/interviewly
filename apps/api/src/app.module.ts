@@ -11,6 +11,7 @@ import { BillingModule } from './billing/billing.module';
 import { FlagsModule } from './flags/flags.service';
 import { AdminModule } from './admin/admin.module';
 import { ReleasesModule } from './releases/releases.controller';
+import { MockModule } from './mock/mock.module';
 
 @Module({
   imports: [
@@ -25,6 +26,7 @@ import { ReleasesModule } from './releases/releases.controller';
     SessionsModule,
     AdminModule,
     ReleasesModule,
+    MockModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: ProblemFilter },

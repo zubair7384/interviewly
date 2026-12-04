@@ -276,3 +276,10 @@ button:disabled { opacity: .6; cursor: default; }
 .admin-transcript { margin-top: 8px; padding: 10px 12px; background: var(--paper); border-radius: 6px; font-size: 14px; max-height: 320px; overflow: auto; }
 .admin-transcript ol { padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
 .admin .side .tag { margin-left: 8px; }
+.mock-question { font-family: var(--display); font-size: 24px; line-height: 1.3; font-weight: 600; letter-spacing: -0.01em; }
+.mock-heard { min-height: 96px; padding: 12px 14px; background: var(--paper); border-radius: var(--r-input); }
+.meter-row { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: center; max-width: 420px; }
+.meter-row .bar { height: 6px; background: var(--line-soft); border-radius: 999px; overflow: hidden; }
+.meter-row .bar b { display: block; height: 100%; background: var(--leaf); transition: width .08s linear; }
+.score-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.bullets { padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }

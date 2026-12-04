@@ -22,6 +22,8 @@ export interface LiveSessionDeps {
   saveAnswer?(a: SavedAnswer): Promise<void>;
   /** Seconds left on the user's hour balance when the session starts (milestone 11). */
   balance?(): Promise<number>;
+  /** Mock interviews: the text of question `index`, written into the transcript as the interviewer's line. */
+  mockQuestion?(index: number): Promise<string | null>;
   onClosed(): void;
   log(msg: string): void;
 }
@@ -164,6 +166,7 @@ export class LiveSession {
       case 'session.end': return void this.end('USER');
       case 'audio.vad': return;
       case 'privacy.status': this.privacy = m.data; return;
+      case 'mock.question': return void this.onMockQuestion(m.data.index);
       case 'answer.request': {
         const lastQ = [...this.recent].reverse().find((r) => r.speaker === 'INTERVIEWER');
         const question = m.data.text?.trim() || this.lastInterviewerPartial || lastQ?.text || '';
@@ -276,6 +279,16 @@ export class LiveSession {
     }
     void this.deps.saveUtterance({ seq, speaker, text, startedMs: e.startMs, endedMs: e.endMs, isQuestion: Boolean(d?.isQuestion), confidence: d ? d.confidence : null })
       .catch((err) => this.deps.log(`saving utterance failed: ${(err as Error).message}`));
+  }
+
+  private async onMockQuestion(index: number) {
+    if (!this.deps.mockQuestion) return this.protocolError('This is not a mock interview.');
+    const text = await this.deps.mockQuestion(index);
+    if (!text) return this.protocolError('Unknown question.');
+    const seq = ++this.utteranceSeq;
+    this.recent.push({ seq, speaker: 'INTERVIEWER', text });
+    this.send('transcript.final', { utteranceSeq: seq, speaker: 'INTERVIEWER', text, startedMs: 0, endedMs: 0, mockIndex: index });
+    void this.deps.saveUtterance({ seq, speaker: 'INTERVIEWER', text, startedMs: 0, endedMs: 0, isQuestion: true, confidence: 1 }).catch((e) => this.deps.log(`saving question failed: ${(e as Error).message}`));
   }
 
   // ------------------------------------------------------------ answers

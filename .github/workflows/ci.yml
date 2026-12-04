@@ -54,7 +54,7 @@ jobs:
       - run: npm test -w @interviewly/desktop
       # Web: production build, then every user flow in Chrome (preinstalled on GitHub's Ubuntu runners).
       - run: npm run typecheck -w @interviewly/web
-      - run: npm run build -w @interviewly/web
+      - run: npm run build:e2e -w @interviewly/web
         env:
           NEXT_TELEMETRY_DISABLED: "1"
       - run: npm run test:e2e -w @interviewly/web

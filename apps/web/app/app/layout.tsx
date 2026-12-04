@@ -13,6 +13,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <Brand href="/app" />
         <NavLink href="/app" icon="home">Home</NavLink>
         <NavLink href="/app/resumes" icon="doc">Resume and jobs</NavLink>
+        <NavLink href="/app/mock" icon="mic">Mock interviews</NavLink>
         <NavLink href="/app/sessions" icon="clock">History</NavLink>
         <NavLink href="/app/billing" icon="card">Hours and billing</NavLink>
         <NavLink href="/app/settings" icon="gear">Settings</NavLink>

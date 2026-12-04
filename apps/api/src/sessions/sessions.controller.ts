@@ -35,6 +35,7 @@ export class SessionsController {
   @HttpCode(201)
   async create(@CurrentUser() u: AuthUser, @Body() body: unknown, @Req() req: any) {
     const d = parse(CreateSessionRequest, body);
+    if (d.mode === 'MOCK') throw new AppError(422, ErrorCode.VALIDATION, 'Start mock interviews from /v1/mock-sessions.');
     await this.billing.ensureTrial(u.id);
     if ((await this.billing.spendable(u.id)) <= 0) throw new AppError(402, ErrorCode.NO_HOURS, 'You have no live hours left. Buy an hour pack or choose a plan to continue.');
     for (const [docId, kind] of [[d.resumeId, 'RESUME'], [d.jobId, 'JOB_DESCRIPTION']] as const) {

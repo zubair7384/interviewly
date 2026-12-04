@@ -7,12 +7,13 @@ import WebSocket, { WebSocketServer } from 'ws';
 import { CLOSE, type Channel } from '@interviewly/contracts';
 import { APP_CONFIG, type AppConfig } from '../platform/config';
 import { PrismaService } from '../platform/prisma.service';
-import { encrypt } from '../platform/crypto';
+import { decrypt, encrypt } from '../platform/crypto';
 import { SpeechService } from '../speech/speech.service';
 import { AnswerService } from '../ai/answer.service';
 import { BillingService } from '../billing/billing.service';
 import { FlagsService } from '../flags/flags.service';
-import { LiveSession, type AnswerChunk, type EndReason } from './live-session';
+import { LiveSession, type AnswerChunk, type EndReason, type LiveSessionDeps } from './live-session';
+type AnswerRequest = Parameters<NonNullable<LiveSessionDeps['answer']>>[0];
 import { costUsd } from '../ai/router';
 import type { QuestionType } from './question-detector';
 import { TicketStore } from './tickets';
@@ -33,6 +34,8 @@ export class SessionRegistry {
 @Injectable()
 export class RealtimeGateway implements OnApplicationBootstrap, OnApplicationShutdown {
   private readonly log = new Logger('Realtime');
+  /** Set by the mock module: a mock interview ended, start its report. */
+  onMockFinished?: (sessionId: string) => void;
   private wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024, perMessageDeflate: false });
 
   constructor(
@@ -70,7 +73,7 @@ export class RealtimeGateway implements OnApplicationBootstrap, OnApplicationShu
     const early: [WebSocket.RawData, boolean][] = [];
     const hold = (data: WebSocket.RawData, isBinary: boolean) => { if (early.length < 200) early.push([data, isBinary]); };
     ws.on('message', hold);
-    const row = await this.db.interviewSession.findUnique({ where: { id: claims.sessionId }, select: { userId: true, status: true, language: true, user: { select: { status: true } } } });
+    const row = await this.db.interviewSession.findUnique({ where: { id: claims.sessionId }, select: { userId: true, status: true, language: true, mode: true, summaryEnc: true, user: { select: { status: true } } } });
     if (!row || row.userId !== claims.userId) return ws.close(CLOSE.INVALID_TICKET, 'invalid ticket');
     if (row.user.status !== 'ACTIVE') return ws.close(CLOSE.SUSPENDED, 'suspended');
     if (row.status === 'ENDED' || row.status === 'FAILED') return ws.close(CLOSE.INVALID_TICKET, 'session ended');
@@ -78,7 +81,7 @@ export class RealtimeGateway implements OnApplicationBootstrap, OnApplicationShu
     let live = this.registry.get(claims.sessionId);
     const other = this.registry.byUser.get(claims.userId);
     if (other && other !== live) other.replace();
-    if (!live || live.isEnded) live = await this.create(claims.sessionId, claims.userId, row.language);
+    if (!live || live.isEnded) live = await this.create(claims.sessionId, claims.userId, row.language, row.mode === 'MOCK' ? this.mockQuestions(row.summaryEnc) : null);
     ws.off('message', hold);
     live.attach(ws, early);
   }
@@ -99,7 +102,12 @@ export class RealtimeGateway implements OnApplicationBootstrap, OnApplicationShu
     }
   }
 
-  private async create(sessionId: string, userId: string, language: string) {
+  /** Questions of a mock interview, from the encrypted plan stored on the session. */
+  private mockQuestions(enc: Uint8Array | null): string[] {
+    try { return (JSON.parse(decrypt(enc!, this.cfg.dataKey)).questions as { text: string }[]).map((q) => q.text); } catch { return []; }
+  }
+
+  private async create(sessionId: string, userId: string, language: string, mock: string[] | null = null) {
     const last = await this.db.utterance.aggregate({ where: { sessionId }, _max: { seq: true } });
     const db = this.db, key = this.cfg.dataKey;
     const live: LiveSession = new LiveSession(sessionId, userId, last._max.seq ?? 0, {
@@ -114,11 +122,13 @@ export class RealtimeGateway implements OnApplicationBootstrap, OnApplicationShu
       setStatus: async (status) => { await db.interviewSession.updateMany({ where: { id: sessionId, status: { in: ['ACTIVE', 'PAUSED'] } }, data: { status } }); },
       finish: async (billableSeconds: number, reason: EndReason) => {
         await db.interviewSession.updateMany({ where: { id: sessionId, status: { notIn: ['ENDED', 'FAILED'] } }, data: { status: reason === 'ERROR' ? 'FAILED' : 'ENDED', endedAt: new Date(), billableSeconds } });
-        await this.billing.recordUsage(userId, sessionId, billableSeconds);
+        // Mock interviews count against the mock allowance, not live hours.
+        if (!mock) await this.billing.recordUsage(userId, sessionId, billableSeconds);
+        else this.onMockFinished?.(sessionId);
       },
-      balance: () => this.billing.spendable(userId),
-      classify: (text) => this.answers.classify(text, { userId, sessionId }),
-      answer: (o) => this.answerStream(sessionId, o),
+      ...(mock ? { mockQuestion: async (i: number) => mock[i] ?? null } : { balance: () => this.billing.spendable(userId) }),
+      ...(mock ? {} : { classify: (text: string) => this.answers.classify(text, { userId, sessionId }) }),
+      ...(mock ? {} : { answer: (o: AnswerRequest) => this.answerStream(sessionId, o) }),
       saveAnswer: async (a) => {
         const utt = a.utteranceSeq !== null ? await db.utterance.findUnique({ where: { sessionId_seq: { sessionId, seq: a.utteranceSeq } }, select: { id: true } }) : null;
         await db.answer.create({ data: {

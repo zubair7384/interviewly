@@ -17,6 +17,17 @@ export function fakeReply(req: ChatRequest): string {
   const last = req.messages.at(-1)?.content ?? '';
   if (req.json) {
     if (/classify/i.test(req.system)) return JSON.stringify({ isQuestion: /\b(you|your)\b/i.test(last), type: 'other' });
+    if (/question writer/i.test(req.system)) {
+      const n = Number(/Write (\d+) questions/.exec(last)?.[1] ?? 3);
+      const pool = ['Tell me about yourself and what you are looking for.', 'Tell me about a time you handled a production incident under pressure.', 'How would you improve the performance of a slow page?', 'Describe a disagreement with a teammate and how you resolved it.', 'How would you design a rate limiter for a public API?', 'What would you do in your first month in this role?', 'Tell me about a project you are proud of.', 'How do you decide what to test?'];
+      return JSON.stringify({ questions: pool.slice(0, n).map((text, i) => ({ text, type: i === 0 ? 'introduction' : i === 4 ? 'system_design' : i % 2 ? 'behavioral' : 'technical' })) });
+    }
+    if (/interview coach/i.test(req.system)) {
+      const answer = last.split('(transcript): ')[1]?.split('\n\n')[0] ?? '';
+      const words = answer.split(/\s+/).filter(Boolean).length;
+      const s = words > 12 ? 4 : words > 5 ? 3 : 2;
+      return JSON.stringify({ relevance: s, structure: Math.max(1, s - 1), specificity: Math.max(1, s - 1), clarity: s, strengths: ['Answered the question directly'], gaps: ['Add a number that shows the result', 'Say what you did yourself'], improvedAnswer: 'I would start by measuring where the time goes, then fix the slowest step first and confirm the gain with real numbers.' });
+    }
     return JSON.stringify({ name: 'Unknown', headline: '', skills: [], experience: [], projects: [], education: [] });
   }
   return 'I would start from what the business needed and what I measured.\n- At my last job I owned the incident review and cut repeat outages.\n- I wrote the runbook the on-call team still uses.\n- The result was fewer pages and faster recovery.';

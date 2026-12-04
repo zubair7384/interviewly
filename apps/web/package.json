@@ -8,7 +8,8 @@
     "build": "next build",
     "start": "next start -p 3001",
     "typecheck": "tsc --noEmit",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "build:e2e": "NEXT_PUBLIC_API_WS_ORIGIN=ws://127.0.0.1:3100 next build"
   },
   "dependencies": {
     "next": "16.4.6",

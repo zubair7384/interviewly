@@ -65,6 +65,8 @@ export const ClientMessage = z.discriminatedUnion('type', [
   z.object({ type: z.literal('session.end'), data: z.object({}).optional() }),
   z.object({ type: z.literal('privacy.status'), data: z.object({ protected: z.boolean(), method: z.enum(['WDA_EXCLUDEFROMCAPTURE', 'NSWINDOW_SHARING_NONE', 'NONE']), selfTest: z.enum(['passed', 'failed', 'not_run']) }) }),
   z.object({ type: z.literal('ping'), data: z.object({}).optional() }),
+  /** Mock interviews: the browser moved to question `index`; the server writes it into the transcript. */
+  z.object({ type: z.literal('mock.question'), data: z.object({ index: z.number().int().min(0).max(20) }) }),
 ]);
 export type ClientMessage = z.infer<typeof ClientMessage>;
 

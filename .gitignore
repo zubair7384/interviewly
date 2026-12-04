@@ -23,3 +23,9 @@ __pycache__/
 apps/web/test-results/
 apps/web/playwright-report/
 *.tsbuildinfo
+
+# Compiled output accidentally written next to TypeScript sources
+packages/contracts/src/*.js
+packages/contracts/src/*.js.map
+packages/contracts/src/*.d.ts
+apps/web/e2e/fixtures/speech.wav

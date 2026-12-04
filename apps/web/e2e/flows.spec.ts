@@ -310,3 +310,30 @@ test('billing: subscribe to Pro, then cancel in one click', async ({ page }) => 
   await expect(page.getByText('Canceled. Your hours stay usable until they expire.')).toBeVisible();
   await expect(page.getByText(/^Ends /)).toBeVisible();
 });
+
+test('mock interview pages: start, the interview room, finish early, and the report', async ({ page }) => {
+  const email = newEmail();
+  await signUpAndVerify(page, email);
+  await signIn(page, email);
+  await page.getByRole('link', { name: 'Mock interviews' }).click();
+  await expect(page.getByText('0 of 1 used')).toBeVisible();
+  await page.getByLabel('Questions').selectOption('3');
+  await page.getByLabel('Role').fill('Backend engineer');
+  await page.getByRole('button', { name: 'Start mock interview' }).click();
+  await page.waitForURL(/\/app\/mock\/[0-9a-f-]+$/);
+  await expect(page.getByText('Question 1 of 3')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Start answering' })).toBeVisible();
+  await page.goto('/app/mock');
+  await expect(page.getByText('1 of 1 used')).toBeVisible();
+  const href = await page.getByRole('link', { name: 'Report' }).first().getAttribute('href');
+  const id = href!.split('/')[3];
+  // Finishing without answering still gives a report that says so.
+  const token = await apiToken(email);
+  await fetch(`${API}/v1/mock-sessions/${id}/finish`, { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: '{}' });
+  await page.goto(`/app/mock/${id}/report`);
+  await expect(page.getByRole('heading', { name: /report$/ })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText('0 of 3 questions answered')).toBeVisible();
+  await expect(page.getByText('No answer was recorded.').first()).toBeVisible();
+  await page.goto('/app/sessions');
+  await expect(page.getByRole('cell', { name: 'Mock' }).first()).toBeVisible();
+});
